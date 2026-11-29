@@ -333,7 +333,7 @@ def compute_alchemical_bomb_strike(
     """Computes an Alchemical Bomb Strike using exact weapon proficiency + DEX + item bonus."""
     lvl = max(1, min(20, int(level)))
     mods = normalize_attr_mods(attrs)
-    prof_bonus = 0 if untrained else (2 + get_weapon_prof_bonus_delta(class_name, lvl))
+    prof_bonus = 2 + get_weapon_prof_bonus_delta(class_name, lvl)
     item_bonus = int(bomb_spec.get("item_bonus") or 0)
     atk_bonus = lvl + prof_bonus + mods["dex"] + item_bonus
     dmg_desc = f"{bomb_spec['dice']} + {bomb_spec['persistent']} + {bomb_spec['splash']}"
