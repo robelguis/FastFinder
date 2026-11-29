@@ -611,7 +611,6 @@ def generate_character_portrait(char_data: Dict[str, Any]) -> Dict[str, Any]:
                 "mime_type": mime,
                 "style": "Highland realism",
                 "model": "pollinations-fallback",
-            },
                 "visual_signature": vis_sig,
             }
         except Exception as exc:
