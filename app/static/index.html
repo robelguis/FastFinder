@@ -1780,6 +1780,7 @@ function updateHeritageDropdown() {
       const params = new URLSearchParams();
       params.append('name', currentCharacterData.name);
       params.append('ancestry', currentCharacterData.ancestry);
+      if (currentCharacterData.heritage) params.append('heritage', currentCharacterData.heritage);
       params.append('class_name', currentCharacterData.character_class);
       params.append('level', currentCharacterData.level || 1);
       const useDedication = document.getElementById('dedicationToggle')?.checked;
