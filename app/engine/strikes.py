@@ -230,7 +230,7 @@ def compute_strike(
     potency = tiers["potency"]
     dice_count = tiers["dice_count"]
 
-    prof_bonus = 0 if untrained else (2 + get_weapon_prof_bonus_delta(class_name, lvl))
+    prof_bonus = 2 + get_weapon_prof_bonus_delta(class_name, lvl)
     is_finesse = "finesse" in traits_low
     is_agile = "agile" in traits_low
     is_thrown = any(t.startswith("thrown") for t in traits_low)
