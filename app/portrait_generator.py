@@ -266,6 +266,85 @@ def _sanitize_fallback_prompt(prompt: str, max_len: int = 220) -> str:
     return cleaned or "fantasy adventurer portrait highland realism"
 
 
+def _build_closed_world_sheet_snapshot(d: Dict[str, Any]) -> Dict[str, Any]:
+    eq = d.get("equipment") if isinstance(d.get("equipment"), dict) else {}
+    strikes = []
+    for src_list in (eq.get("strikes"), d.get("strikes"), eq.get("weapons"), d.get("weapons")):
+        if isinstance(src_list, list):
+            for item in src_list:
+                lbl = _clean_label(item)
+                if lbl and lbl not in strikes:
+                    strikes.append(lbl)
+    return {
+        "ancestry": _clean_label(d.get("ancestry")),
+        "ancestry_description": re.sub(r"<[^>]+>", " ", str(d.get("ancestry_description") or "")).strip()[:700],
+        "heritage": _clean_label(d.get("heritage")),
+        "heritage_description": re.sub(r"<[^>]+>", " ", str(d.get("heritage_description") or "")).strip()[:400],
+        "class": _clean_label(d.get("class") or d.get("character_class")),
+        "archetype": _clean_label(d.get("archetype")),
+        "armor": _clean_label(eq.get("armor") or d.get("armor")),
+        "shield": _clean_label(eq.get("shield") or d.get("shield")),
+        "weapons": strikes[:3],
+        "companion": _extract_companion_summary(d),
+    }
+
+
+def _distill_sheet_visual_prompt(char_data: Dict[str, Any], account_id: str, api_token: str) -> str:
+    """Uses Cloudflare Workers AI to translate sheet facts into literal visual anatomy with zero invented concepts."""
+    fallback_prompt = build_highland_realism_prompt(char_data)
+    snapshot = _build_closed_world_sheet_snapshot(char_data or {})
+    if not snapshot.get("ancestry") and not snapshot.get("class"):
+        return fallback_prompt
+
+    distiller_model = (os.getenv("CLOUDFLARE_DISTILLER_MODEL") or "@cf/meta/llama-4-scout-17b-16e-instruct").strip()
+    endpoint = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{distiller_model.lstrip('/')}"
+    system_prompt = (
+        "You convert a tabletop RPG character sheet JSON into ONE literal image-generation prompt (max 55 words). "
+        "STRICT RULES: "
+        "1. Translate the ancestry and heritage into plain physical anatomy using ONLY facts explicitly stated in ancestry_description and heritage_description (for example, frog-like amphibian, avian bird-folk, arachnid spider-folk, shadowy diminutive humanoid, plant-folk, etc.). Never output unexplained RPG proper nouns alone. "
+        "2. Include ONLY the exact armor, shield, weapons, and companion listed in the JSON. "
+        "3. Do NOT invent hair color, eye color, scars, poses, magic effects, or scenery not in the JSON. "
+        "4. Strip all game numbers, runes, and rule mechanics. "
+        "5. Output ONLY the prompt text ending with: highland realism character concept art, plain solid light off-white background, no text."
+    )
+    payload = json.dumps(
+        {
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": json.dumps(snapshot, ensure_ascii=False)},
+            ],
+            "temperature": 0.0,
+            "max_tokens": 140,
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        endpoint,
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {api_token}",
+            "Content-Type": "application/json",
+            "User-Agent": "FastFinder/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        result = body.get("result") if isinstance(body.get("result"), dict) else body
+        text = ""
+        if isinstance(result, dict):
+            text = str(result.get("response") or "").strip()
+            if not text and isinstance(result.get("choices"), list) and result["choices"]:
+                msg = result["choices"][0].get("message") or {}
+                text = str(msg.get("content") or "").strip()
+        text = re.sub(r"\s+", " ", text).strip(' "'')
+        if len(text) >= 25:
+            return text[:450]
+    except Exception:
+        pass
+    return fallback_prompt
+
+
 def _fetch_cloudflare_portrait(prompt: str, account_id: str, api_token: str, cf_model: str) -> tuple[bytes, str]:
     endpoint = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{cf_model.lstrip('/')}"
     payload = json.dumps(
@@ -383,7 +462,8 @@ def generate_character_portrait(char_data: Dict[str, Any]) -> Dict[str, Any]:
 
     if cf_account_id and cf_api_token:
         try:
-            raw, used_model = _fetch_cloudflare_portrait(prompt, cf_account_id, cf_api_token, cf_model)
+            cf_prompt = _distill_sheet_visual_prompt(char_data or {}, cf_account_id, cf_api_token)
+            raw, used_model = _fetch_cloudflare_portrait(cf_prompt, cf_account_id, cf_api_token, cf_model)
             cleaned, mime = _strip_outer_background(raw)
             return {
                 "image_base64": base64.b64encode(cleaned).decode("ascii"),
