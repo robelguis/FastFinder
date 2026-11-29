@@ -369,7 +369,7 @@ def resolve_companion(
     subclass_name: str = "",
 ) -> Optional[AnimalCompanionData]:
     cls_lower = class_name.lower()
-    feat_names = [f.name.lower() for f in feats]
+    feat_names = [(f.lower() if isinstance(f, str) else getattr(f, 'name', '').lower()) for f in (feats or [])]
     has_companion_feat = any("animal companion" in fn or "beastmaster" in fn for fn in feat_names)
     is_beastmaster = archetype and "beastmaster" in archetype.lower()
     

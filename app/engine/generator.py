@@ -4075,7 +4075,7 @@ class PF2eGenerator:
             all_skills=all_skills,
             equipment_loadout=equipment_loadout,
             chosen_feats=chosen_feats,
-            traits=[anc["name"].lower(), cls["name"].lower()],
+            traits=sorted(_ancestry_feat_traits(anc["name"], heritage_data.get("name", ""))) + [cls["name"].lower()],
             existing_languages=assigned_langs,
             old_int=mods.get("int", 0),
             concept_text=concept_text,
