@@ -2807,7 +2807,26 @@ class PF2eGenerator:
                 if sp_obj["name"] not in deity_summary.domain_spells:
                     deity_summary.domain_spells.insert(0, sp_obj["name"])
 
-        if equipment_loadout is not None and hasattr(equipment_loadout, "strikes"):
+        _has_ghost_hunter = any(
+        "ghost hunter" in str(getattr(f, "name", None) or (f.get("name") if isinstance(f, dict) else "") or "").lower()
+        for f in (chosen_feats or [])
+    )
+    if _has_ghost_hunter and equipment_loadout is not None and hasattr(equipment_loadout, "strikes"):
+        for _st in (equipment_loadout.strikes or []):
+            _tr = list(getattr(_st, "traits", None) or (_st.get("traits") if isinstance(_st, dict) else []) or [])
+            _tr_low = {str(x).lower() for x in _tr}
+            if "magical" in _tr_low:
+                if "ghost touch" not in _tr_low:
+                    _tr.append("ghost touch")
+            else:
+                if "magical (vs. incorporeal)" not in _tr_low:
+                    _tr.append("magical (vs. incorporeal)")
+            if isinstance(_st, dict):
+                _st["traits"] = _tr
+            elif hasattr(_st, "traits"):
+                _st.traits = _tr
+
+    if equipment_loadout is not None and hasattr(equipment_loadout, "strikes"):
             _strike_cls = type(equipment_loadout.strikes[0]) if equipment_loadout.strikes else Strike
             _nat_built = _extract_natural_strikes_from_build(
                 anc,

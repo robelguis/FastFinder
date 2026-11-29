@@ -1218,8 +1218,9 @@ def resolve_equipment(
             traits=["finesse", "unarmed"]
         ))
     if "surki" in ancestry_search_blob or "razortooth" in ancestry_search_blob:
+        surki_atk_name = "Razortooth Jaw" if "razortooth" in ancestry_search_blob else "Mandibles"
         ancestry_strikes_to_add.append(Strike(
-            name="Natural Ancestry Attack",
+            name=surki_atk_name,
             attack_bonus=base_anc_atk,
             map_second=base_anc_atk - 4,
             map_third=base_anc_atk - 8,
