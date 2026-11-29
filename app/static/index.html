@@ -620,6 +620,14 @@
             </div>
           </div>
 
+          <div class="sheet-box" id="characterPortraitBox" style="margin-top: 0.6rem; background: transparent; border: none; box-shadow: none;">
+            <div class="sheet-box-title">Character Portrait</div>
+            <div class="sheet-box-content" style="padding: 0.35rem 0; background: transparent; text-align: center;">
+              <div id="characterPortraitStatus" style="font-size: 0.75rem; color: #64748b; display: none;">Rendering Highland realism portrait...</div>
+              <img id="characterPortraitImg" alt="Highland realism character portrait" style="display: none; max-width: 100%; max-height: 230px; object-fit: contain; margin: 0 auto; background: transparent;" />
+            </div>
+          </div>
+
           <div class="sheet-box">
             <div class="sheet-box-title">Skills Ledger</div>
             <div class="sheet-box-content"><div class="skills-ledger" id="skillsContainer"></div></div>
@@ -1131,6 +1139,7 @@ function updateHeritageDropdown() {
     }
 
     function renderSheet(data) {
+      if (typeof window.__requestCharacterPortrait === "function") window.__requestCharacterPortrait(data);
       window.currentCharacterData = data;
       currentCharacterData = data;
       const currentLevel = data.level || 1;
@@ -2035,5 +2044,9 @@ function updateHeritageDropdown() {
       generate();
     }
   </script>
+
+<script>
+(function(){let seq=0;window.__requestCharacterPortrait=async function(d){const img=document.getElementById("characterPortraitImg"),st=document.getElementById("characterPortraitStatus");if(!img||!d)return;const id=++seq;if(st){st.textContent="Rendering Highland realism portrait...";st.style.display="block";}try{const r=await fetch("/api/portrait",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)});if(!r.ok)throw new Error();const p=await r.json();if(id!==seq)return;if(p&&p.image_base64){img.src=`data:${p.mime_type||"image/png"};base64,${p.image_base64}`;img.style.display="block";if(st)st.style.display="none";}}catch(e){if(id!==seq)return;if(st){st.textContent="Portrait unavailable (check GEMINI_API_KEY)";st.style.display="block";}}};})();
+</script>
 </body>
 </html>
