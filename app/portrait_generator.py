@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import io
 import os
 import urllib.parse
@@ -34,7 +35,7 @@ def _is_quota_error(exc: Exception) -> bool:
     )
 
 
-def _strip_outer_background(raw_bytes: bytes, tolerance: int = 24) -> tuple[bytes, str]:
+def _strip_outer_background(raw_bytes: bytes, tolerance: int = 16) -> tuple[bytes, str]:
     if Image is None:
         return raw_bytes, "image/png"
     try:
@@ -47,8 +48,19 @@ def _strip_outer_background(raw_bytes: bytes, tolerance: int = 24) -> tuple[byte
     pixels = img.load()
     corners = [pixels[0, 0][:3], pixels[w - 1, 0][:3], pixels[0, h - 1][:3], pixels[w - 1, h - 1][:3]]
     bg_rgb = tuple(sum(c[i] for c in corners) // 4 for i in range(3))
+    # Only strip if the outer corners are actually a light/neutral backdrop
+    if sum(bg_rgb) < 540:
+        out = io.BytesIO()
+        img.save(out, format="PNG")
+        return out.getvalue(), "image/png"
 
     def _matches(rgb: tuple[int, int, int]) -> bool:
+        r, g, b = rgb
+        max_c = max(r, g, b)
+        min_c = min(r, g, b)
+        # Require low saturation so colorful armor/cloaks/wings aren't flooded
+        if (max_c - min_c) > 28:
+            return False
         return all(abs(rgb[i] - bg_rgb[i]) <= tolerance for i in range(3))
 
     visited = [[False] * h for _ in range(w)]
@@ -75,37 +87,91 @@ def _strip_outer_background(raw_bytes: bytes, tolerance: int = 24) -> tuple[byte
     return out.getvalue(), "image/png"
 
 
+def _extract_label(val: Any, fallback: str = "") -> str:
+    if isinstance(val, dict):
+        return str(val.get("name") or val.get("title") or fallback).strip()
+    if val is None:
+        return fallback
+    return str(val).strip() or fallback
+
+
 def build_highland_realism_prompt(char_data: Dict[str, Any]) -> str:
-    name = str(char_data.get("name") or "Adventurer").strip()
-    level = int(char_data.get("level") or 1)
-    anc = char_data.get("ancestry")
-    anc_name = anc.get("name") if isinstance(anc, dict) else (anc or "Automaton")
-    her = char_data.get("heritage")
-    her_name = her.get("name") if isinstance(her, dict) else (her or "")
-    cls = char_data.get("class") or char_data.get("character_class")
-    cls_name = cls.get("name") if isinstance(cls, dict) else (cls or "Monk")
-    bg = char_data.get("background")
-    bg_name = bg.get("name") if isinstance(bg, dict) else (bg or "")
-    eq = char_data.get("equipment")
+    d = char_data or {}
+    name = str(d.get("name") or "Adventurer").strip()
+    level = int(d.get("level") or 1)
+    anc_name = _extract_label(d.get("ancestry"), "Humanoid")
+    her_name = _extract_label(d.get("heritage"), "")
+    cls_name = _extract_label(d.get("class") or d.get("character_class"), "Adventurer")
+    arch_name = _extract_label(d.get("archetype"), "")
+    bg_name = _extract_label(d.get("background"), "")
+
+    eq = d.get("equipment") if isinstance(d.get("equipment"), dict) else {}
+    armor_name = _extract_label(eq.get("armor"), "")
+    shield_name = _extract_label(eq.get("shield"), "")
     strikes = [
-        str(s.get("name")).strip()
-        for s in (eq.get("strikes") if isinstance(eq, dict) else []) or []
-        if isinstance(s, dict) and s.get("name")
+        _extract_label(s, "")
+        for s in (eq.get("strikes") or [])
+        if _extract_label(s, "")
     ]
-    lineage = " ".join(p for p in (anc_name, her_name, cls_name) if p)
-    gear_clause = f", carrying {', '.join(strikes[:3])}" if strikes else ""
-    bg_clause = f", {bg_name} background" if bg_name else ""
+
+    partners = []
+    if isinstance(d.get("companion"), dict) and d["companion"].get("name"):
+        partners.append(d["companion"])
+    if isinstance(d.get("additional_partners"), list):
+        for p in d["additional_partners"]:
+            if isinstance(p, dict) and p.get("name"):
+                partners.append(p)
+
+    partner_clauses = []
+    for p in partners[:2]:
+        p_name = str(p.get("name")).strip()
+        p_type = str(p.get("creature_type") or p.get("sub_type") or p.get("species") or "").strip()
+        partner_clauses.append(f"{p_name} ({p_type})" if p_type else p_name)
+
+    subject_bits = [x for x in (her_name, anc_name, cls_name) if x]
+    subject_line = " ".join(subject_bits)
+    if arch_name:
+        subject_line += f", {arch_name} archetype"
+    if bg_name:
+        subject_line += f", {bg_name} background"
+
+    gear_items = []
+    if armor_name:
+        gear_items.append(f"wearing {armor_name}")
+    if shield_name:
+        gear_items.append(f"with {shield_name}")
+    if strikes:
+        gear_items.append(f"armed with {', '.join(dict.fromkeys(strikes[:3]))}")
+
+    gear_line = "; ".join(gear_items)
+    companion_line = f" Accompanied by {', '.join(partner_clauses)}." if partner_clauses else ""
+
     return (
-        f"Full-body character portrait of {name}, a level {level} {lineage}{bg_clause}{gear_clause} "
-        f"from Pathfinder 2e Remaster. Rendered in Highland realism style with crisp tactile materials, "
-        f"natural daylight, and fine edge detail, isolated cleanly against a solid plain light neutral "
-        f"backdrop with no background scenery, no landscape, no props, and no frame."
+        f"Pathfinder 2e character illustration of {name}, a level {level} {subject_line}"
+        f"{', ' + gear_line if gear_line else ''}.{companion_line} "
+        f"Highland realism painting style, crisp anatomical and material detail, clean plain solid off-white "
+        f"background with no scenery, no text, and no border."
     )
 
 
-def _fetch_pollinations_portrait(prompt: str) -> bytes:
+def _character_seed(char_data: Dict[str, Any]) -> int:
+    d = char_data or {}
+    key = "|".join([
+        str(d.get("name") or ""),
+        str(d.get("level") or ""),
+        _extract_label(d.get("ancestry")),
+        _extract_label(d.get("heritage")),
+        _extract_label(d.get("class") or d.get("character_class")),
+        _extract_label(d.get("archetype")),
+        str(d.get("portrait_nonce") or ""),
+    ])
+    digest = hashlib.sha256(key.encode("utf-8")).hexdigest()
+    return int(digest[:8], 16)
+
+
+def _fetch_pollinations_portrait(prompt: str, seed: int) -> bytes:
     encoded = urllib.parse.quote(prompt)
-    url = f"https://image.pollinations.ai/prompt/{encoded}?width=512&height=680&nologo=true"
+    url = f"https://image.pollinations.ai/prompt/{encoded}?width=512&height=680&seed={seed}&nologo=true"
     req = urllib.request.Request(url, headers={"User-Agent": "FastFinder/1.0"})
     with urllib.request.urlopen(req, timeout=25) as resp:
         data = resp.read()
@@ -116,6 +182,7 @@ def _fetch_pollinations_portrait(prompt: str) -> bytes:
 
 def generate_character_portrait(char_data: Dict[str, Any]) -> Dict[str, Any]:
     prompt = build_highland_realism_prompt(char_data or {})
+    seed = _character_seed(char_data or {})
     api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     model_name = (os.getenv("PORTRAIT_MODEL") or DEFAULT_PORTRAIT_MODEL).strip() or DEFAULT_PORTRAIT_MODEL
     allow_fallback = (os.getenv("PORTRAIT_FALLBACK_POLLINATIONS") or "true").strip().lower() not in {"0", "false", "no"}
@@ -151,7 +218,7 @@ def generate_character_portrait(char_data: Dict[str, Any]) -> Dict[str, Any]:
 
     if allow_fallback:
         try:
-            raw = _fetch_pollinations_portrait(prompt)
+            raw = _fetch_pollinations_portrait(prompt, seed)
             cleaned, mime = _strip_outer_background(raw)
             return {
                 "image_base64": base64.b64encode(cleaned).decode("ascii"),
