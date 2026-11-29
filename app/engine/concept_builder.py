@@ -446,7 +446,7 @@ USER CONCEPT: "{concept_text}"
                 spec.wants_secondary_pet = True
                 if not spec.archetype:
                     spec.archetype = "Familiar Master"
-            elif not spec.archetype and cls_l not in NATIVE_COMPANION_CLASSES:
+            elif not spec.archetype and spec.companion_kind != "eidolon" and cls_l not in NATIVE_COMPANION_CLASSES:
                 if spec.companion_kind == "familiar" or has_pet_term:
                     spec.archetype = "Familiar Master"
                 elif spec.companion_kind == "construct":
