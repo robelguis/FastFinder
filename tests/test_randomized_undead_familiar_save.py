@@ -103,3 +103,20 @@ def test_randomized_undead_familiar_save_invariants():
                 )
 
     assert not failures, "Stress test failures:\n" + "\n".join(failures[:25])
+
+
+def test_ranger_initiate_warden_and_animal_companion_raw():
+    gen = PF2eGenerator()
+    sheet = gen.generate(
+        ancestry_name="Human",
+        heritage_name="Wintertouched Human",
+        class_name="Ranger",
+        subclass_name="Outwit",
+        level=1,
+        concept_text="Insurgent ranger with big cat animal companion Pip",
+    )
+    assert sheet.companion is not None
+    assert sheet.companion.hp == 13
+    assert sheet.companion.languages == []
+    assert sheet.spellcasting is not None
+    assert any("gravity weapon" in s.name.lower() for s in (sheet.spellcasting.rank_1_spells or []))
