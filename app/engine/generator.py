@@ -687,79 +687,23 @@ def scale_existing_companion(companion_data: dict, old_level: int, target_level:
     elif any(k in creature_type or k in c_stage for k in ("familiar", "pet")):
         comp["hp"] = 5 * target_level
     else:
-        from app.engine.companions import COMPANIONS
-        matched_cfg = next(
-            (cfg for key, cfg in COMPANIONS.items() if key in creature_type or cfg["species"].lower() in creature_type),
-            None,
+        from app.engine.companions import resolve_companion
+        existing_name = comp.get("name", "")
+        species_hint = (comp.get("creature_type") or existing_name or "bear").strip()
+        is_mature = target_level >= 4 or "mature" in c_stage or "specialized" in c_stage
+        feats_hint = ["Mature Animal Companion"] if is_mature else []
+        rebuilt = resolve_companion(
+            class_name="Ranger",
+            feats=feats_hint,
+            archetype=None,
+            level=target_level,
+            concept_text=species_hint,
         )
-        if matched_cfg:
-            is_mature = target_level >= 4 or "mature" in c_stage or "specialized" in c_stage
-            is_specialized = target_level >= 8
-            stage = "Specialized" if is_specialized else ("Mature" if is_mature else "Young")
-            adv_rank_bonus = 2 if target_level >= 14 else (1 if target_level >= 8 else 0)
-            prof_bonus = 2 + target_level + adv_rank_bonus
-            stat_boosts = (1 if is_mature else 0) + (1 if target_level >= 8 else 0) + (1 if target_level >= 14 else 0) + (1 if target_level >= 18 else 0)
-
-            con_mod = matched_cfg["con_mod"] + stat_boosts
-            str_mod = matched_cfg["str_mod"] + stat_boosts
-            dex_mod = matched_cfg["dex_mod"] + stat_boosts
-            wis_mod = matched_cfg["wis_mod"] + stat_boosts
-
-            comp["stage"] = stage
-            comp["size"] = matched_cfg["mature_size"] if is_mature else matched_cfg["young_size"]
-            comp["hp"] = matched_cfg["base_hp"] + (target_level * (6 + con_mod)) + (10 if is_mature else 0)
-            comp["ac"] = 10 + dex_mod + prof_bonus + (1 if is_mature else 0)
-            comp["fortitude"] = prof_bonus + con_mod + (1 if is_mature else 0)
-            comp["reflex"] = prof_bonus + dex_mod + (1 if is_mature else 0)
-            comp["will"] = prof_bonus + wis_mod + (1 if is_mature else 0)
-            comp["perception"] = prof_bonus + wis_mod
-            comp["attributes"] = {
-                "STR": str_mod,
-                "DEX": dex_mod,
-                "CON": con_mod,
-                "INT": -4,
-                "WIS": wis_mod,
-                "CHA": -4,
-            }
-            comp["skills"] = {
-                "Athletics": prof_bonus + str_mod,
-                "Acrobatics": prof_bonus + dex_mod,
-                "Stealth": prof_bonus + dex_mod,
-                "Survival": prof_bonus + wis_mod,
-            }
-            comp["languages"] = []
-            comp["support_benefit"] = matched_cfg.get("support_benefit") or comp.get("support_benefit")
-            comp["primary_ability"] = comp["support_benefit"] or comp.get("primary_ability", "")
-            if is_mature and matched_cfg.get("advanced_maneuver"):
-                comp["advanced_maneuver"] = matched_cfg["advanced_maneuver"]
-                comp["secondary_ability"] = matched_cfg["advanced_maneuver"]
-
-            traits = list(comp.get("traits") or ["Animal", "Minion"])
-            if is_mature and not any(str(t).lower() == "mature" for t in traits):
-                traits.append("Mature")
-            comp["traits"] = traits
-
-            striking_dice = 3 if target_level >= 15 else (2 if target_level >= 8 else 1)
-            rebuilt_strikes = []
-            for st in matched_cfg["strikes"]:
-                is_fin = st.get("finesse", False)
-                atk_mod = max(str_mod, dex_mod) if is_fin else str_mod
-                atk_bonus = prof_bonus + atk_mod
-                die_face = st["dice"].split("d", 1)[1] if "d" in st["dice"] else "6"
-                dmg_bonus = str_mod + (2 if is_mature else 0) + (2 if is_specialized else 0)
-                dmg_str = f"{striking_dice}d{die_face}+{dmg_bonus}" if dmg_bonus > 0 else f"{striking_dice}d{die_face}"
-                is_agile = "Agile" in st.get("traits", [])
-                rebuilt_strikes.append({
-                    "name": st["name"],
-                    "attack_bonus": f"{atk_bonus:+d}",
-                    "map_second": f"{atk_bonus - (4 if is_agile else 5):+d}",
-                    "map_third": f"{atk_bonus - (8 if is_agile else 10):+d}",
-                    "damage_dice": dmg_str,
-                    "damage_type": st["type"],
-                    "traits": list(st.get("traits", [])),
-                })
-            comp["strikes"] = rebuilt_strikes
-            return comp
+        if rebuilt is not None:
+            rebuilt_dict = rebuilt.model_dump()
+            if existing_name:
+                rebuilt_dict["name"] = existing_name
+            return rebuilt_dict
 
         comp["hp"] = comp.get("hp", 20) + (level_delta * 8)
 
