@@ -498,8 +498,6 @@ def _run_cloudflare_image_request(prompt: str, account_id: str, api_token: str, 
         body_bytes = json.dumps(
             {
                 "prompt": prompt[:2048],
-                "width": 768,
-                "height": 1024,
                 "steps": 8,
             }
         ).encode("utf-8")
@@ -547,10 +545,16 @@ def _run_cloudflare_image_request(prompt: str, account_id: str, api_token: str, 
 def _fetch_cloudflare_portrait(prompt: str, account_id: str, api_token: str, cf_model: str) -> tuple[bytes, str]:
     try:
         return _run_cloudflare_image_request(prompt, account_id, api_token, cf_model)
-    except Exception:
+    except Exception as primary_err:
         fallback_cf = "@cf/black-forest-labs/flux-1-schnell"
         if cf_model.strip() != fallback_cf:
-            return _run_cloudflare_image_request(prompt, account_id, api_token, fallback_cf)
+            try:
+                return _run_cloudflare_image_request(prompt, account_id, api_token, fallback_cf)
+            except Exception as fallback_err:
+                raise PortraitGenerationError(
+                    f"Primary ({cf_model}) failed: {primary_err} | Fallback ({fallback_cf}) failed: {fallback_err}",
+                    status_code=502,
+                ) from fallback_err
         raise
 
 
