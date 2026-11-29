@@ -1212,6 +1212,15 @@ function updateHeritageDropdown() {
       });
     }
 
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     function getGearSvgIcon(name, kind = 'gear') {
       const low = `${name || ''} ${kind || ''}`.toLowerCase();
       if (low.includes('potion') || low.includes('healing') || low.includes('elixir') || low.includes('vial') || low.includes('mutagen')) {
