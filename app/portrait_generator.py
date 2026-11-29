@@ -492,8 +492,6 @@ def _run_cloudflare_image_request(prompt: str, account_id: str, api_token: str, 
         body_bytes, content_type_hdr = _encode_multipart_form(
             {
                 "prompt": prompt[:2048],
-                "width": "768",
-                "height": "1024",
             }
         )
     else:
