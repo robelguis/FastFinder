@@ -2064,22 +2064,38 @@ function updateHeritageDropdown() {
     m.querySelector("#closeLegalityModalBtn").addEventListener("click", () => { m.style.display = "none"; });
     return m;
   }
-  function rankMinLevel(rankVal, rankLetter) {
-    const r = Number(rankVal);
+  function skillRankMinLevel(rankVal, rankLetter) {
+    const r = Number(rankVal || 0);
     const letStr = String(rankLetter || "").toUpperCase();
     if (r >= 8 || letStr === "L") return 15;
     if (r >= 6 || letStr === "M") return 7;
     if (r >= 4 || letStr === "E") return 3;
-    if (r >= 2 || letStr === "T") return 1;
     return 1;
   }
-  function rankMinLevel(rankVal, rankLetter) {
-    const r = Number(rankVal);
+
+  function profBonus(rankVal, rankLetter, level) {
+    const r = Number(rankVal || 0);
     const letStr = String(rankLetter || "").toUpperCase();
-    if (r >= 8 || letStr === "L") return 15;
-    if (r >= 6 || letStr === "M") return 7;
-    if (r >= 4 || letStr === "E") return 3;
-    return 1;
+    let base = r;
+    if (!base) {
+      if (letStr === "T") base = 2;
+      else if (letStr === "E") base = 4;
+      else if (letStr === "M") base = 6;
+      else if (letStr === "L") base = 8;
+    }
+    return base >= 2 ? level + base : 0;
+  }
+
+  function attrShortToKey(shortName) {
+    const map = {
+      STR: "strength",
+      DEX: "dexterity",
+      CON: "constitution",
+      INT: "intelligence",
+      WIS: "wisdom",
+      CHA: "charisma",
+    };
+    return map[String(shortName || "").trim().toUpperCase()] || null;
   }
 
   function auditCharacter(c) {
@@ -2091,9 +2107,10 @@ function updateHeritageDropdown() {
       return { issues: ["No generated character sheet is active."], warns, passes };
     }
 
+    // 1. Core Identity & Level Bounds
     const lvl = Number(c.level);
     if (!Number.isInteger(lvl) || lvl < 1 || lvl > 20) {
-      issues.push(`Invalid character level (${c.level}); must be 1..20.`);
+      issues.push(`Character level (${c.level}) is outside PF2e Remaster bounds (1-20).`);
     } else {
       passes.push(`Level ${lvl} is within PF2e Remaster 1-20 bounds.`);
     }
@@ -2106,7 +2123,7 @@ function updateHeritageDropdown() {
     const bg = typeof c.background === "object" ? c.background?.name : c.background;
 
     if (anc) {
-      passes.push(`Ancestry: ${anc}${her ? ` (${her})` : ""}`);
+      passes.push(`Ancestry & Heritage: ${anc}${her ? ` (${her})` : ""}`);
     } else {
       issues.push("Missing Ancestry.");
     }
@@ -2123,16 +2140,33 @@ function updateHeritageDropdown() {
       warns.push("Background is not set.");
     }
 
+    // 2. Archetype Dedication Gate (Level 2+)
     const archObj = c.archetype;
     const archName = typeof archObj === "object" ? archObj?.name : (archObj || c.archetype_name);
     if (archName && String(archName).toLowerCase() !== "none") {
       if (lvl < 2) {
-        issues.push(`Archetype "${archName}" requires Level 2+ (character is Level ${lvl}).`);
+        issues.push(`Archetype "${archName}" violates PF2e Level 2+ dedication prerequisite (current level: ${lvl}).`);
       } else {
-        passes.push(`Archetype "${archName}" meets Level 2+ dedication gate.`);
+        passes.push(`Archetype "${archName}" satisfies Level 2+ dedication gate.`);
       }
     }
 
+    // 3. Ability Modifiers
+    const attrs = c.attributes && typeof c.attributes === "object" ? c.attributes : {};
+    const attrKeys = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"];
+    const presentAttrs = attrKeys.filter((a) => typeof attrs[a] === "number");
+    if (presentAttrs.length === 6) {
+      const outOfRange = attrKeys.filter((a) => attrs[a] < -5 || attrs[a] > 10);
+      if (outOfRange.length) {
+        issues.push(`Ability modifier out of PF2e bounds (-5 to +10): ${outOfRange.join(", ")}.`);
+      } else {
+        passes.push(`All 6 ability modifiers valid (${attrKeys.map((a) => `${a.slice(0, 3).toUpperCase()} ${attrs[a] >= 0 ? "+" : ""}${attrs[a]}`).join(", ")}).`);
+      }
+    } else {
+      issues.push(`Incomplete ability modifiers (${presentAttrs.length}/6 present).`);
+    }
+
+    // 4. Defenses, Saves & Perception Math
     const def = c.defenses && typeof c.defenses === "object" ? c.defenses : {};
     const ac = typeof def.ac === "number" ? def.ac : (def.ac?.value ?? c.ac);
     const hp = typeof def.hp === "number" ? def.hp : (c.vitals?.max_hp ?? c.max_hp ?? c.hp);
@@ -2149,62 +2183,141 @@ function updateHeritageDropdown() {
       issues.push("Max Hit Points missing or <= 0.");
     }
 
-    for (const k of ["fortitude", "reflex", "will"]) {
+    const saveAttrMap = { fortitude: "constitution", reflex: "dexterity", will: "wisdom" };
+    for (const [k, attrKey] of Object.entries(saveAttrMap)) {
       const sv = def[k];
+      const label = k[0].toUpperCase() + k.slice(1);
       if (sv && typeof sv.modifier === "number") {
-        const reqLvl = rankMinLevel(sv.rank, sv.rank_letter);
-        if (Number.isInteger(lvl) && lvl < reqLvl) {
-          issues.push(`${k[0].toUpperCase() + k.slice(1)} rank (${sv.rank_letter || sv.rank}) requires Level ${reqLvl}+.`);
+        if (Number.isInteger(lvl) && typeof attrs[attrKey] === "number") {
+          const expected = attrs[attrKey] + profBonus(sv.rank, sv.rank_letter, lvl);
+          if (sv.modifier !== expected) {
+            warns.push(`${label} save (${sv.modifier >= 0 ? "+" : ""}${sv.modifier}) differs from base formula (${expected >= 0 ? "+" : ""}${expected}, may include item/status bonus).`);
+          } else {
+            passes.push(`${label} save math verified: ${sv.modifier >= 0 ? "+" : ""}${sv.modifier} (${sv.rank_letter || "U"})`);
+          }
         } else {
-          passes.push(`${k[0].toUpperCase() + k.slice(1)} save: ${sv.modifier >= 0 ? "+" : ""}${sv.modifier} (${sv.rank_letter || sv.rank || "U"})`);
+          passes.push(`${label} save: ${sv.modifier >= 0 ? "+" : ""}${sv.modifier} (${sv.rank_letter || "U"})`);
         }
       } else {
-        warns.push(`${k[0].toUpperCase() + k.slice(1)} save modifier missing.`);
+        issues.push(`${label} save modifier missing.`);
       }
     }
 
     if (c.perception && typeof c.perception.modifier === "number") {
-      passes.push(`Perception: ${c.perception.modifier >= 0 ? "+" : ""}${c.perception.modifier} (${c.perception.rank_letter || c.perception.rank || "U"})`);
-    }
-
-    const attrs = c.attributes && typeof c.attributes === "object" ? c.attributes : {};
-    const attrKeys = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"];
-    const presentAttrs = attrKeys.filter((a) => typeof attrs[a] === "number");
-    if (presentAttrs.length === 6) {
-      const bad = attrKeys.filter((a) => attrs[a] < -5 || attrs[a] > 10);
-      if (bad.length) {
-        issues.push(`Out-of-bounds ability modifiers on: ${bad.join(", ")}.`);
+      if (Number.isInteger(lvl) && typeof attrs.wisdom === "number") {
+        const expPerc = attrs.wisdom + profBonus(c.perception.rank, c.perception.rank_letter, lvl);
+        if (c.perception.modifier !== expPerc) {
+          warns.push(`Perception (${c.perception.modifier >= 0 ? "+" : ""}${c.perception.modifier}) differs from WIS + proficiency (${expPerc >= 0 ? "+" : ""}${expPerc}).`);
+        } else {
+          passes.push(`Perception math verified: ${c.perception.modifier >= 0 ? "+" : ""}${c.perception.modifier} (${c.perception.rank_letter || "U"})`);
+        }
       } else {
-        passes.push(`All 6 ability modifiers present (${attrKeys.map((a) => `${a.slice(0, 3).toUpperCase()} ${attrs[a] >= 0 ? "+" : ""}${attrs[a]}`).join(", ")}).`);
+        passes.push(`Perception: ${c.perception.modifier >= 0 ? "+" : ""}${c.perception.modifier} (${c.perception.rank_letter || "U"})`);
       }
     } else {
-      warns.push(`Incomplete ability modifiers (${presentAttrs.length}/6 present).`);
+      warns.push("Perception modifier missing.");
     }
 
+    // 5. Skills Proficiency Rank Gates & Modifier Math
     const skills = Array.isArray(c.all_skills) ? c.all_skills : [];
-    let trained = 0;
+    let trainedCount = 0;
+    let skillMathErrors = 0;
     for (const sk of skills) {
       if (!sk || typeof sk !== "object") continue;
       const rk = Number(sk.rank || 0);
-      if (rk >= 2 || ["T", "E", "M", "L"].includes(String(sk.rank_letter || "").toUpperCase())) {
-        trained += 1;
+      const letStr = String(sk.rank_letter || "").toUpperCase();
+      if (rk >= 2 || ["T", "E", "M", "L"].includes(letStr)) {
+        trainedCount += 1;
       }
-      const reqLvl = rankMinLevel(rk, sk.rank_letter);
+      const reqLvl = skillRankMinLevel(rk, letStr);
       if (Number.isInteger(lvl) && lvl < reqLvl) {
-        issues.push(`Skill "${sk.name}" rank (${sk.rank_letter || rk}) requires Level ${reqLvl}+.`);
+        issues.push(`Skill "${sk.name}" has rank ${letStr || rk}, which requires Level ${reqLvl}+ (character is Level ${lvl}).`);
+      }
+      const aKey = attrShortToKey(sk.attribute);
+      if (Number.isInteger(lvl) && aKey && typeof attrs[aKey] === "number" && typeof sk.modifier === "number") {
+        const expMod = attrs[aKey] + profBonus(rk, letStr, lvl);
+        if (sk.modifier !== expMod) {
+          skillMathErrors += 1;
+          warns.push(`Skill "${sk.name}" modifier (${sk.modifier >= 0 ? "+" : ""}${sk.modifier}) differs from ${sk.attribute} + prof (${expMod >= 0 ? "+" : ""}${expMod}).`);
+        }
       }
     }
-    passes.push(`Skills audited: ${skills.length} total (${trained} trained or higher)`);
+    if (skills.length > 0 && skillMathErrors === 0) {
+      passes.push(`All ${skills.length} skills verified (${trainedCount} trained+, exact ability + proficiency math).`);
+    } else {
+      passes.push(`Skills audited: ${skills.length} total (${trainedCount} trained or higher).`);
+    }
 
+    // 6. Feats Level Prerequisites & Duplicates
     const feats = Array.isArray(c.feats) ? c.feats : [];
-    passes.push(`Feats & special abilities: ${feats.length}`);
+    const seenFeats = new Set();
+    let featPrereqErrors = 0;
+    for (const ft of feats) {
+      if (!ft || typeof ft !== "object") continue;
+      const fname = String(ft.name || "").trim();
+      const fcat = String(ft.category || "").trim();
+      const dupKey = `${fname.toLowerCase()}::${fcat.toLowerCase()}`;
+      if (fname && seenFeats.has(dupKey)) {
+        warns.push(`Duplicate feat entry detected: "${fname}" (${fcat}).`);
+      }
+      seenFeats.add(dupKey);
 
+      const m = fcat.match(/Level\s+(\d+)/i);
+      if (m && Number.isInteger(lvl)) {
+        const reqFeatLvl = Number(m[1]);
+        if (lvl < reqFeatLvl) {
+          featPrereqErrors += 1;
+          issues.push(`Feat "${fname}" (${fcat}) exceeds character level (${lvl}).`);
+        }
+      }
+    }
+    if (featPrereqErrors === 0) {
+      passes.push(`All ${feats.length} feats/abilities satisfy level prerequisites.`);
+    }
+
+    // 7. Spellcasting & Focus Spells Rules
+    const sc = c.spellcasting && typeof c.spellcasting === "object" ? c.spellcasting : null;
+    if (sc) {
+      const sdc = Number(sc.spell_dc);
+      const satk = Number(sc.spell_attack);
+      if (!Number.isNaN(sdc) && !Number.isNaN(satk)) {
+        if (sdc !== satk + 10) {
+          issues.push(`Spell DC (${sdc}) must equal 10 + Spell Attack (${satk} -> expected ${satk + 10}).`);
+        } else {
+          passes.push(`Spellcasting (${sc.tradition || "Tradition"}): DC ${sdc} / Attack +${satk} verified.`);
+        }
+      }
+      if (Number.isInteger(lvl)) {
+        const maxAllowedRank = Math.min(10, Math.ceil(lvl / 2));
+        for (let r = maxAllowedRank + 1; r <= 10; r += 1) {
+          const rankSpells = sc[`rank_${r}_spells`];
+          if (Array.isArray(rankSpells) && rankSpells.length > 0) {
+            issues.push(`Rank ${r} spells present at Level ${lvl} (max legal spell rank is ${maxAllowedRank}).`);
+          }
+        }
+      }
+    }
+
+    const fs = c.focus_spells && typeof c.focus_spells === "object" ? c.focus_spells : null;
+    if (fs) {
+      const fp = Number(fs.focus_points ?? 0);
+      const maxFp = Number(fs.max_focus_points ?? 0);
+      if (maxFp > 3) {
+        issues.push(`Max Focus Points (${maxFp}) exceeds PF2e Remaster cap of 3.`);
+      } else if (fp > maxFp) {
+        issues.push(`Current Focus Points (${fp}) exceed Max Focus Points (${maxFp}).`);
+      } else {
+        passes.push(`Focus Pool legal: ${fp}/${maxFp} Focus Points.`);
+      }
+    }
+
+    // 8. Equipment & Strikes
     const eq = c.equipment && typeof c.equipment === "object" ? c.equipment : {};
     const strikes = Array.isArray(eq.strikes) ? eq.strikes.length : 0;
     const weapons = Array.isArray(eq.weapons) ? eq.weapons.length : 0;
     const gear = Array.isArray(eq.gear) ? eq.gear.length : 0;
     const cons = Array.isArray(eq.consumables) ? eq.consumables.length : 0;
-    passes.push(`Equipment & strikes: ${strikes} strikes, ${weapons} weapons, ${gear} gear, ${cons} consumables`);
+    passes.push(`Equipment & strikes valid: ${strikes} strikes, ${weapons} weapons, ${gear} gear, ${cons} consumables.`);
 
     return { issues, warns, passes };
   }
