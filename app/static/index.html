@@ -288,12 +288,114 @@
       accent-color: #0369a1;
     }
 
+    .gear-screen-view { display: block; }
+    .gear-print-list { display: none; }
+
+    .gear-icon-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-bottom: 0.5rem;
+    }
+    .gear-icon-tile {
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 68px;
+      min-height: 68px;
+      padding: 0.35rem 0.25rem;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+      user-select: none;
+    }
+    .gear-icon-tile:hover,
+    .gear-icon-tile:focus-visible {
+      transform: translateY(-1px);
+      border-color: #0284c7;
+      box-shadow: 0 4px 10px rgba(2, 132, 199, 0.14);
+      outline: none;
+      z-index: 20;
+    }
+    .gear-tile-svg {
+      width: 26px;
+      height: 26px;
+      display: block;
+      margin-bottom: 0.2rem;
+    }
+    .gear-tile-label {
+      font-size: 0.62rem;
+      font-weight: 700;
+      color: #1e293b;
+      text-align: center;
+      line-height: 1.15;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .gear-tile-qty {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      background: #0284c7;
+      color: #ffffff;
+      padding: 0.05rem 0.3rem;
+      border-radius: 999px;
+      font-weight: 900;
+      font-size: 0.62rem;
+      line-height: 1.25;
+      border: 1px solid #ffffff;
+    }
+    .gear-tooltip {
+      display: none;
+      position: fixed;
+      max-width: 290px;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 0.5rem 0.65rem;
+      font-size: 0.72rem;
+      line-height: 1.35;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.35);
+      pointer-events: none;
+      z-index: 9999;
+    }
+    .gear-tooltip.visible { display: block; }
+    .gear-tooltip-title {
+      font-weight: 800;
+      color: #38bdf8;
+      margin-bottom: 0.2rem;
+      font-size: 0.76rem;
+    }
+    .gear-tooltip-meta {
+      font-size: 0.66rem;
+      color: #cbd5e1;
+      margin-bottom: 0.25rem;
+    }
+    .gear-tooltip-desc {
+      color: #e2e8f0;
+      font-size: 0.7rem;
+    }
+
     .consumables-list {
       display: flex;
       flex-direction: column;
       gap: 0.35rem;
       margin-bottom: 0.5rem;
     }
+    .gear-print-item {
+      padding: 0.2rem 0;
+      border-bottom: 1px dashed #cbd5e1;
+      font-size: 0.74rem;
+      color: #0f172a;
+    }
+    .gear-print-item:last-child { border-bottom: none; }
     .consumable-pill {
       display: flex;
       justify-content: space-between;
@@ -437,6 +539,8 @@
       .w-traits { line-height: 1.25; }
       .spells-scroll-container { max-height: none !important; overflow: visible !important; }
       .slot-checkbox { appearance: none; -webkit-appearance: none; border: 1.5px solid #000000; border-radius: 2px; }
+      .gear-screen-view, .gear-tooltip { display: none !important; }
+      .gear-print-list { display: block !important; }
 
       input, select, textarea, .select-level-picker {
         border: none !important;
@@ -765,11 +869,22 @@
               <div style="font-weight: 800; font-size: 0.72rem; color: #475569; text-transform: uppercase; margin: 0.4rem 0 0.25rem;">
                 Tracked Consumables (Potions / Elixirs / Ammo)
               </div>
-              <div class="consumables-list" id="consumablesContainer"></div>
-              <div style="font-weight: 700; font-size: 0.75rem; margin-top: 0.4rem; margin-bottom: 0.2rem;">
+              <div class="gear-screen-view" id="consumablesScreenView">
+                <div class="gear-icon-grid" id="consumablesContainer"></div>
+              </div>
+              <div class="gear-print-list" id="consumablesPrintList"></div>
+
+              <div style="font-weight: 800; font-size: 0.72rem; color: #475569; text-transform: uppercase; margin: 0.5rem 0 0.25rem;">
+                Armor, Shield & Adventuring Gear
+              </div>
+              <div style="font-weight: 700; font-size: 0.75rem; margin-bottom: 0.25rem;">
                 Armor & Shield: <span id="armorSpan" style="font-weight: 400; color: #334155;"></span>
               </div>
-              <div class="gear-summary" id="gearContainer"></div>
+              <div class="gear-screen-view" id="gearScreenView">
+                <div class="gear-icon-grid" id="gearIconGrid"></div>
+              </div>
+              <div class="gear-summary gear-print-list" id="gearContainer"></div>
+              <div class="gear-tooltip" id="gearHoverTooltip" role="tooltip"></div>
             </div>
           </div>
         </div>
@@ -1097,27 +1212,189 @@ function updateHeritageDropdown() {
       });
     }
 
+    function getGearSvgIcon(name, kind = 'gear') {
+      const low = `${name || ''} ${kind || ''}`.toLowerCase();
+      if (low.includes('potion') || low.includes('healing') || low.includes('elixir') || low.includes('vial') || low.includes('mutagen')) {
+        return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v4l-4.5 7.5A4 4 0 0 0 9 20.5h6a4 4 0 0 0 3.5-6L14 7V3"/><path d="M7.5 14h9"/></svg>`;
+      }
+      if (low.includes('arrow') || low.includes('bolt') || low.includes('ammo') || low.includes('quiver') || low.includes('sling') || low.includes('dart')) {
+        return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#b45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5"/><path d="M14 5h5v5"/><path d="M7 14l3 3"/></svg>`;
+      }
+      if (low.includes('shield') || low.includes('buckler')) {
+        return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v5c0 5-3.5 8.5-8 9.5-4.5-1-8-4.5-8-9.5V7l8-4z"/><path d="M12 3v18.5"/></svg>`;
+      }
+      if (low.includes('armor') || low.includes('mail') || low.includes('plate') || low.includes('leather') || low.includes('breastplate') || low.includes('hide')) {
+        return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#4338ca" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 2h4l4-2 3 4-3 3v9H6v-9L3 8l3-4z"/></svg>`;
+      }
+      if (low.includes('rope') || low.includes('grappling') || low.includes('pack') || low.includes('torch') || low.includes('lantern') || low.includes('tools') || low.includes('repair')) {
+        return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/><path d="M12 12v4"/></svg>`;
+      }
+      return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>`;
+    }
+
+    function positionGearTooltip(tipEl, clientX, clientY) {
+      if (!tipEl) return;
+      const pad = 12;
+      const rect = tipEl.getBoundingClientRect();
+      let left = clientX + 14;
+      let top = clientY + 14;
+      if (left + rect.width > window.innerWidth - pad) {
+        left = Math.max(pad, clientX - rect.width - 14);
+      }
+      if (top + rect.height > window.innerHeight - pad) {
+        top = Math.max(pad, clientY - rect.height - 14);
+      }
+      tipEl.style.left = `${left}px`;
+      tipEl.style.top = `${top}px`;
+    }
+
+    function bindGearHoverTooltip(tileEl, itemObj) {
+      const tipEl = document.getElementById('gearHoverTooltip');
+      if (!tileEl || !tipEl) return;
+      const showTip = (e) => {
+        const metaParts = [];
+        if (itemObj.qtyLabel) metaParts.push(itemObj.qtyLabel);
+        if (itemObj.meta) metaParts.push(itemObj.meta);
+        tipEl.innerHTML = `
+          <div class="gear-tooltip-title">${escapeHtml(itemObj.name || 'Item')}</div>
+          ${metaParts.length ? `<div class="gear-tooltip-meta">${escapeHtml(metaParts.join(' • '))}</div>` : ''}
+          <div class="gear-tooltip-desc">${escapeHtml(itemObj.description || 'Standard adventurer gear item.')}</div>
+        `;
+        tipEl.classList.add('visible');
+        const cx = e && typeof e.clientX === 'number' ? e.clientX : tileEl.getBoundingClientRect().left + 32;
+        const cy = e && typeof e.clientY === 'number' ? e.clientY : tileEl.getBoundingClientRect().top;
+        positionGearTooltip(tipEl, cx, cy);
+      };
+      const moveTip = (e) => {
+        if (tipEl.classList.contains('visible') && typeof e.clientX === 'number') {
+          positionGearTooltip(tipEl, e.clientX, e.clientY);
+        }
+      };
+      const hideTip = () => {
+        tipEl.classList.remove('visible');
+      };
+      tileEl.addEventListener('mouseenter', showTip);
+      tileEl.addEventListener('mousemove', moveTip);
+      tileEl.addEventListener('mouseleave', hideTip);
+      tileEl.addEventListener('focus', showTip);
+      tileEl.addEventListener('blur', hideTip);
+    }
+
     function renderConsumables(consumables) {
       const container = document.getElementById('consumablesContainer');
+      const printList = document.getElementById('consumablesPrintList');
       if (!container) return;
       container.innerHTML = '';
+      if (printList) printList.innerHTML = '';
+
       if (!Array.isArray(consumables) || consumables.length === 0) {
         container.innerHTML = '<span style="font-size: 0.75rem; color: #64748b;">None</span>';
+        if (printList) printList.innerHTML = '<div class="gear-print-item">None</div>';
         return;
       }
 
       consumables.forEach(c => {
-        const item = document.createElement('div');
-        item.className = 'consumable-pill';
-        item.innerHTML = `
-          <div>
-            <strong>${c.name}</strong>
-            <span style="font-size: 0.7rem; color: #475569; display: block;">${c.description}</span>
-          </div>
-          <span class="qty-tag">QTY: ${c.quantity}</span>
+        const name = c.name || 'Consumable';
+        const qty = c.quantity ?? 1;
+        const desc = c.description || '';
+        const tile = document.createElement('div');
+        tile.className = 'gear-icon-tile';
+        tile.tabIndex = 0;
+        tile.innerHTML = `
+          <span class="qty-tag gear-tile-qty">x${qty}</span>
+          ${getGearSvgIcon(name, 'consumable')}
+          <span class="gear-tile-label">${escapeHtml(name)}</span>
         `;
-        container.appendChild(item);
+        bindGearHoverTooltip(tile, {
+          name,
+          qtyLabel: `Qty: ${qty}`,
+          meta: 'Consumable',
+          description: desc,
+        });
+        container.appendChild(tile);
+
+        if (printList) {
+          const row = document.createElement('div');
+          row.className = 'gear-print-item';
+          row.innerHTML = `<strong>${escapeHtml(name)}</strong> (Qty: ${escapeHtml(String(qty))})${desc ? ` — <span>${escapeHtml(desc)}</span>` : ''}`;
+          printList.appendChild(row);
+        }
       });
+    }
+
+    function renderGearTracker(equipment) {
+      const grid = document.getElementById('gearIconGrid');
+      const printSummary = document.getElementById('gearContainer');
+      if (!grid || !printSummary) return;
+      grid.innerHTML = '';
+
+      const eq = equipment || {};
+      const entries = [];
+
+      if (eq.armor && typeof eq.armor === 'object' && eq.armor.name) {
+        const aBits = [];
+        if (eq.armor.ac_bonus !== undefined) aBits.push(`AC +${eq.armor.ac_bonus}`);
+        if (eq.armor.dex_cap !== undefined) aBits.push(`Dex Cap +${eq.armor.dex_cap}`);
+        entries.push({
+          name: eq.armor.name,
+          qtyLabel: 'Equipped',
+          meta: 'Armor',
+          description: aBits.join(', ') || 'Equipped armor.',
+        });
+      }
+      if (eq.shield && typeof eq.shield === 'object' && eq.shield.name) {
+        const sBits = [];
+        if (eq.shield.ac_bonus !== undefined) sBits.push(`+${eq.shield.ac_bonus} AC`);
+        if (eq.shield.hardness !== undefined) sBits.push(`Hardness ${eq.shield.hardness}`);
+        if (eq.shield.hp !== undefined) sBits.push(`HP ${eq.shield.hp}`);
+        entries.push({
+          name: eq.shield.name,
+          qtyLabel: 'Equipped',
+          meta: 'Shield',
+          description: sBits.join(', ') || 'Equipped shield.',
+        });
+      }
+
+      const rawGear = Array.isArray(eq.gear) ? eq.gear : [];
+      rawGear.forEach(g => {
+        if (typeof g === 'string') {
+          const clean = g.trim();
+          if (clean) {
+            entries.push({ name: clean, qtyLabel: 'Qty: 1', meta: 'Gear', description: 'Adventuring gear.' });
+          }
+        } else if (g && typeof g === 'object') {
+          const name = g.name || g.item || 'Gear Item';
+          const qty = g.quantity ?? 1;
+          const desc = g.description || g.effect || (g.bulk ? `Bulk: ${g.bulk}` : 'Adventuring gear.');
+          entries.push({ name, qtyLabel: `Qty: ${qty}`, meta: 'Gear', description: desc });
+        }
+      });
+
+      if (entries.length === 0) {
+        grid.innerHTML = '<span style="font-size: 0.75rem; color: #64748b;">No additional gear</span>';
+        printSummary.innerHTML = '<div class="gear-print-item">No additional gear</div>';
+        return;
+      }
+
+      const printRows = [];
+      entries.forEach(entry => {
+        const tile = document.createElement('div');
+        tile.className = 'gear-icon-tile';
+        tile.tabIndex = 0;
+        tile.innerHTML = `
+          ${entry.qtyLabel && entry.qtyLabel !== 'Qty: 1' ? `<span class="qty-tag gear-tile-qty">${escapeHtml(entry.qtyLabel.replace('Qty: ', 'x'))}</span>` : ''}
+          ${getGearSvgIcon(entry.name, entry.meta)}
+          <span class="gear-tile-label">${escapeHtml(entry.name)}</span>
+        `;
+        bindGearHoverTooltip(tile, entry);
+        grid.appendChild(tile);
+
+        printRows.push(
+          `<div class="gear-print-item"><strong>${escapeHtml(entry.name)}</strong> (${escapeHtml(entry.qtyLabel)}) — <span>${escapeHtml(entry.description)}</span></div>`
+        );
+      });
+
+      printSummary.innerHTML = printRows.join('');
     }
 
     function updateLevelUpControls(level) {
@@ -1595,6 +1872,7 @@ function updateHeritageDropdown() {
       }
       
       renderConsumables(data.equipment?.consumables || []);
+      renderGearTracker(data.equipment || {});
 
       const container = document.getElementById("partnerCreaturesContainer");
       if (container) {
