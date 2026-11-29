@@ -10,7 +10,7 @@ from app.engine.archetypes import get_all_archetype_names
 from app.engine.deities import get_all_deities, list_all_domains
 from app.engine.foundry import export_to_foundry_actor
 from app.engine.generator import PF2eGenerator
-from app.portrait_generator import generate_character_portrait
+from app.portrait_generator import PortraitGenerationError, generate_character_portrait
 from app.engine.subclasses import CLASS_SUBCLASSES
 
 app = FastAPI(title="FastFinder PF2e Generator")
@@ -118,6 +118,8 @@ async def generate_from_concept(req: ConceptRequest):
 def create_character_portrait(char_data: dict):
     try:
         return generate_character_portrait(char_data)
+    except PortraitGenerationError as e:
+        raise HTTPException(status_code=e.status_code, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

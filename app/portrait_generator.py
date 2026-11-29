@@ -12,6 +12,25 @@ try:
 except ImportError:
     Image = None
 
+DEFAULT_PORTRAIT_MODEL = "gemini-2.5-flash-image"
+
+
+class PortraitGenerationError(RuntimeError):
+    def __init__(self, message: str, status_code: int = 500):
+        super().__init__(message)
+        self.status_code = status_code
+
+
+def _is_quota_error(exc: Exception) -> bool:
+    msg = str(exc or "").lower()
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    return (
+        str(code) == "429"
+        or "429" in msg
+        or "resource_exhausted" in msg
+        or "quota exceeded" in msg
+    )
+
 
 def _strip_outer_background(raw_bytes: bytes, tolerance: int = 24) -> tuple[bytes, str]:
     if Image is None:
@@ -66,7 +85,11 @@ def build_highland_realism_prompt(char_data: Dict[str, Any]) -> str:
     bg = char_data.get("background")
     bg_name = bg.get("name") if isinstance(bg, dict) else (bg or "")
     eq = char_data.get("equipment")
-    strikes = [str(s.get("name")).strip() for s in (eq.get("strikes") if isinstance(eq, dict) else []) or [] if isinstance(s, dict) and s.get("name")]
+    strikes = [
+        str(s.get("name")).strip()
+        for s in (eq.get("strikes") if isinstance(eq, dict) else []) or []
+        if isinstance(s, dict) and s.get("name")
+    ]
     lineage = " ".join(p for p in (anc_name, her_name, cls_name) if p)
     gear_clause = f", carrying {', '.join(strikes[:3])}" if strikes else ""
     bg_clause = f", {bg_name} background" if bg_name else ""
@@ -81,18 +104,37 @@ def build_highland_realism_prompt(char_data: Dict[str, Any]) -> str:
 def generate_character_portrait(char_data: Dict[str, Any]) -> Dict[str, Any]:
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     if not api_key:
-        raise RuntimeError("Missing GEMINI_API_KEY or GOOGLE_API_KEY.")
+        raise PortraitGenerationError("Missing GEMINI_API_KEY or GOOGLE_API_KEY.", status_code=503)
+
+    model_name = (os.getenv("PORTRAIT_MODEL") or DEFAULT_PORTRAIT_MODEL).strip() or DEFAULT_PORTRAIT_MODEL
     client = genai.Client(api_key=api_key)
-    resp = client.models.generate_content(
-        model="gemini-2.5-flash-image",
-        contents=build_highland_realism_prompt(char_data or {}),
-        config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
-    )
+
+    try:
+        resp = client.models.generate_content(
+            model=model_name,
+            contents=build_highland_realism_prompt(char_data or {}),
+            config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
+        )
+    except Exception as exc:
+        if _is_quota_error(exc):
+            raise PortraitGenerationError(
+                f"Gemini image quota exceeded (429 RESOURCE_EXHAUSTED) for model '{model_name}'. "
+                "Check billing/quota in Google AI Studio or set PORTRAIT_MODEL.",
+                status_code=429,
+            ) from exc
+        raise PortraitGenerationError(str(exc), status_code=500) from exc
+
     for cand in (getattr(resp, "candidates", None) or []):
         for part in (getattr(getattr(cand, "content", None), "parts", None) or []):
             inline = getattr(part, "inline_data", None)
             if inline and getattr(inline, "data", None):
                 raw = base64.b64decode(inline.data) if isinstance(inline.data, str) else inline.data
                 cleaned, mime = _strip_outer_background(raw)
-                return {"image_base64": base64.b64encode(cleaned).decode("ascii"), "mime_type": mime, "style": "Highland realism"}
-    raise RuntimeError("Gemini image response contained no image data.")
+                return {
+                    "image_base64": base64.b64encode(cleaned).decode("ascii"),
+                    "mime_type": mime,
+                    "style": "Highland realism",
+                    "model": model_name,
+                }
+
+    raise PortraitGenerationError("Gemini image response contained no image data.", status_code=502)
