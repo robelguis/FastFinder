@@ -267,7 +267,7 @@ def _sanitize_fallback_prompt(prompt: str, max_len: int = 220) -> str:
 
 def _fetch_pollinations_portrait(prompt: str, seed: int) -> bytes:
     short_prompt = _sanitize_fallback_prompt(prompt)
-    encoded = urllib.parse.quote(short_prompt, safe=" ,.-")
+    encoded = urllib.parse.quote(short_prompt)
     url = f"https://image.pollinations.ai/prompt/{encoded}?width=512&height=680&seed={seed}&nologo=true"
     req = urllib.request.Request(url, headers={"User-Agent": "FastFinder/1.0"})
     with urllib.request.urlopen(req, timeout=25) as resp:
