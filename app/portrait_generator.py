@@ -257,8 +257,17 @@ def _character_seed(char_data: Dict[str, Any]) -> int:
     return int(digest[:8], 16)
 
 
+def _sanitize_fallback_prompt(prompt: str, max_len: int = 220) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9 ,.-]+", " ", prompt or "")
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,.-")
+    if len(cleaned) > max_len:
+        cleaned = cleaned[:max_len].rsplit(" ", 1)[0].strip(" ,.-")
+    return cleaned or "fantasy adventurer portrait highland realism"
+
+
 def _fetch_pollinations_portrait(prompt: str, seed: int) -> bytes:
-    encoded = urllib.parse.quote(prompt)
+    short_prompt = _sanitize_fallback_prompt(prompt)
+    encoded = urllib.parse.quote(short_prompt, safe=" ,.-")
     url = f"https://image.pollinations.ai/prompt/{encoded}?width=512&height=680&seed={seed}&nologo=true"
     req = urllib.request.Request(url, headers={"User-Agent": "FastFinder/1.0"})
     with urllib.request.urlopen(req, timeout=25) as resp:
