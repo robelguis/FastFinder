@@ -540,7 +540,7 @@ def generate_character_portrait(char_data: Dict[str, Any]) -> Dict[str, Any]:
                 "style": "Highland realism",
                 "model": used_model,
             },
-                "visual_signature": vis_sig,
+            "visual_signature": vis_sig,
             }
         except urllib.error.HTTPError as exc:
             err_detail = exc.read().decode("utf-8", errors="ignore")[:300]
