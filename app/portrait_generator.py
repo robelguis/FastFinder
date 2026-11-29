@@ -283,6 +283,19 @@ def _normalize_weapon_name(name: str) -> str:
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
+def _stringify_companion(val: Any) -> str:
+    if not val:
+        return ""
+    if isinstance(val, str):
+        return val.strip().lower()
+    if isinstance(val, dict):
+        return _clean_label(val).lower()
+    if isinstance(val, list):
+        parts = [_clean_label(x).strip() for x in val if _clean_label(x).strip()]
+        return " | ".join(sorted(p.lower() for p in parts))
+    return str(val).strip().lower()
+
+
 def compute_portrait_visual_signature(char_data: Dict[str, Any]) -> str:
     """Signature of only the sheet elements that visually change a character's loadout or companions."""
     d = char_data or {}
@@ -305,7 +318,7 @@ def compute_portrait_visual_signature(char_data: Dict[str, Any]) -> str:
         "armor": _normalize_weapon_name(_clean_label(eq.get("armor") or d.get("armor"))).lower(),
         "shield": _normalize_weapon_name(_clean_label(eq.get("shield") or d.get("shield"))).lower(),
         "weapons": sorted(w.lower() for w in weapons[:3]),
-        "companion": _extract_companion_summary(d).lower(),
+        "companion": _stringify_companion(_extract_companion_summary(d)),
     }
     raw_sig = json.dumps(sig_payload, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(raw_sig.encode("utf-8")).hexdigest()[:16]
