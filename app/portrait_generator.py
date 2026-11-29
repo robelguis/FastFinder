@@ -266,14 +266,28 @@ def _sanitize_fallback_prompt(prompt: str, max_len: int = 220) -> str:
     return cleaned or "fantasy adventurer portrait highland realism"
 
 
+def _is_unarmed_strike(label: str) -> bool:
+    return bool(
+        re.search(
+            r"\b(unarmed|fist|claw|claws|bite|jaw|jaws|fang|fangs|talon|talons|horn|horns|hoof|hooves|tail|wing|wings|thorn|thorns|spine|spines|slam|tendril|tentacle|hooves)\b",
+            label or "",
+            flags=re.IGNORECASE,
+        )
+    )
+
+
 def _build_closed_world_sheet_snapshot(d: Dict[str, Any]) -> Dict[str, Any]:
     eq = d.get("equipment") if isinstance(d.get("equipment"), dict) else {}
     strikes = []
     for src_list in (eq.get("strikes"), d.get("strikes"), eq.get("weapons"), d.get("weapons")):
         if isinstance(src_list, list):
             for item in src_list:
+                if isinstance(item, dict):
+                    traits_text = " ".join(str(t) for t in (item.get("traits") or []))
+                    if "unarmed" in traits_text.lower():
+                        continue
                 lbl = _clean_label(item)
-                if lbl and lbl not in strikes:
+                if lbl and not _is_unarmed_strike(lbl) and lbl not in strikes:
                     strikes.append(lbl)
     return {
         "ancestry": _clean_label(d.get("ancestry")),
@@ -299,13 +313,14 @@ def _distill_sheet_visual_prompt(char_data: Dict[str, Any], account_id: str, api
     distiller_model = (os.getenv("CLOUDFLARE_DISTILLER_MODEL") or "@cf/meta/llama-4-scout-17b-16e-instruct").strip()
     endpoint = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{distiller_model.lstrip('/')}"
     system_prompt = (
-        "You convert a tabletop RPG character sheet JSON into ONE literal image-generation prompt (max 55 words). "
+        "You convert a tabletop RPG character sheet JSON into ONE literal image-generation prompt (max 60 words). "
         "STRICT RULES: "
         "1. Translate the ancestry and heritage into plain physical anatomy using ONLY facts explicitly stated in ancestry_description and heritage_description (for example, frog-like amphibian, avian bird-folk, arachnid spider-folk, shadowy diminutive humanoid, plant-folk, etc.). Never output unexplained RPG proper nouns alone. "
-        "2. Include ONLY the exact armor, shield, weapons, and companion listed in the JSON. "
-        "3. Do NOT invent hair color, eye color, scars, poses, magic effects, or scenery not in the JSON. "
-        "4. Strip all game numbers, runes, and rule mechanics. "
-        "5. Output ONLY the prompt text ending with: highland realism character concept art, plain solid light off-white background, no text."
+        "2. Weapons are CRITICAL: include ONLY the exact weapons listed in the JSON 'weapons' array, described accurately by their real physical shape (e.g., short curved sickle, leather sling, dagger, shortbow, spear, greataxe). Do NOT substitute a staff, polearm, or sword for a sickle or sling, and do NOT add weapons not in 'weapons'. "
+        "3. Include ONLY the exact armor, shield, and companion listed in the JSON. "
+        "4. Do NOT invent hair color, eye color, scars, poses, magic effects, or scenery not in the JSON. "
+        "5. Strip all game numbers, runes, and rule mechanics. "
+        "6. Output ONLY the prompt text ending with: highland realism character concept art, plain solid light off-white background, no text."
     )
     payload = json.dumps(
         {
