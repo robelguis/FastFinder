@@ -1846,6 +1846,43 @@ def _sync_deity_focus_spells(sheet: CharacterSheet) -> CharacterSheet:
         )
     return sheet
 
+
+def _ancestry_feat_traits(ancestry_name: str, heritage_name: str = "") -> set[str]:
+    traits: set[str] = set()
+    if ancestry_name:
+        traits.add(str(ancestry_name).strip().lower())
+    h_low = str(heritage_name or "").strip().lower()
+    if not h_low:
+        return traits
+    hybrid_map = {
+        "aiuvarin": "elf",
+        "half-elf": "elf",
+        "dromaar": "orc",
+        "half-orc": "orc",
+        "undine": "undine",
+        "sylph": "sylph",
+        "ifrit": "ifrit",
+        "oread": "oread",
+        "suli": "suli",
+        "talos": "talos",
+        "ardande": "ardande",
+        "changeling": "changeling",
+        "nephilim": "nephilim",
+        "tiefling": "nephilim",
+        "aasimar": "nephilim",
+        "dragonblood": "dragonblood",
+        "beastkin": "beastkin",
+        "duskwalker": "duskwalker",
+        "aphorite": "aphorite",
+        "ganzi": "ganzi",
+        "reflection": "reflection",
+    }
+    for key, trait in hybrid_map.items():
+        if key in h_low:
+            traits.add(trait)
+    return traits
+
+
 class PF2eGenerator:
     def __init__(self) -> None:
         self.ancestries = {a["name"].lower(): a for a in load_data("ancestries.json")}
@@ -3406,6 +3443,7 @@ class PF2eGenerator:
 
         # Level 1: Ancestry Feat
         anc_l1 = anc["name"].lower()
+        anc_traits_l1 = _ancestry_feat_traits(anc["name"], heritage_data.get("name", ""))
         skills_l1 = _skill_ranks_at(1)
         pinned_anc1 = _pop_pinned("ancestry", 1, traits_filter=anc_l1) or _pop_pinned("ancestry", 1)
         if pinned_anc1:
@@ -3415,7 +3453,7 @@ class PF2eGenerator:
                 f for f in self.feats
                 if f.get("category") == "ancestry"
                 and f.get("level") == 1
-                and anc_l1 in [t.lower() for t in f.get("traits", [])]
+                and bool(anc_traits_l1 & {t.lower() for t in f.get("traits", [])})
                 and f["name"].lower() not in added_feat_names
                 and check_feat_prerequisites(f, skills_l1, {cf.name for cf in chosen_feats}, mods, 1, subclass_name=sub_n_val, languages=assigned_langs_set)
             ]
@@ -3784,7 +3822,7 @@ class PF2eGenerator:
                                 f for f in self.feats
                                 if f.get("category") == "ancestry"
                                 and f.get("level") == 1
-                                and anc_l1 in [t.lower() for t in f.get("traits", [])]
+                                and bool(anc_traits_l1 & {t.lower() for t in f.get("traits", [])})
                                 and f["name"].lower() not in added_feat_names
                                 and check_feat_prerequisites(f, cur_skills, {cf.name for cf in chosen_feats}, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set)
                             ]
@@ -3802,7 +3840,7 @@ class PF2eGenerator:
                         f for f in self.feats
                         if f.get("category") == "ancestry"
                         and f.get("level", 1) <= cur_lvl
-                        and anc_l1 in [t.lower() for t in f.get("traits", [])]
+                        and bool(anc_traits_l1 & {t.lower() for t in f.get("traits", [])})
                         and f["name"].lower() not in added_feat_names
                         and check_feat_prerequisites(f, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set)
                     ]
@@ -4531,7 +4569,7 @@ class PF2eGenerator:
                     f for f in self.feats
                     if f.get("category") == "ancestry"
                     and f.get("target_level") == 5
-                    and anc_name_lower in [t.lower() for t in f.get("traits", [])]
+                    and bool(_ancestry_feat_traits(anc_name_lower, str(current_char.get("heritage", ""))) & {t.lower() for t in f.get("traits", [])})
                     and f["name"] not in existing_feat_names
                     and _lu_valid(f, 5)
                 ]
@@ -4559,7 +4597,7 @@ class PF2eGenerator:
                             f for f in self.feats
                             if f.get("category") == "ancestry"
                             and f.get("target_level", 1) <= 5
-                            and anc_name_lower in [t.lower() for t in f.get("traits", [])]
+                            and bool(_ancestry_feat_traits(anc_name_lower, str(current_char.get("heritage", ""))) & {t.lower() for t in f.get("traits", [])})
                             and f["name"] not in existing_feat_names
                             and _lu_valid(f, 5)
                         ]
@@ -4684,7 +4722,7 @@ class PF2eGenerator:
                     f for f in self.feats
                     if f.get("category") == "ancestry"
                     and f.get("target_level", 1) <= 9
-                    and (not anc_name_lower or anc_name_lower in [t.lower() for t in f.get("traits", [])])
+                    and (not anc_name_lower or bool(_ancestry_feat_traits(anc_name_lower, str(current_char.get("heritage", ""))) & {t.lower() for t in f.get("traits", [])}))
                     and f["name"] not in existing_feat_names
                     and _lu_valid(f, 9)
                 ]

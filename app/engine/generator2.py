@@ -1096,6 +1096,43 @@ def apply_ostilli_host_graft(chosen_feats: List[FeatSummary], equipment_loadout:
         feat_map["spit ambient magic"].description = spit_desc
 
 
+
+def _ancestry_feat_traits(ancestry_name: str, heritage_name: str = "") -> set[str]:
+    traits: set[str] = set()
+    if ancestry_name:
+        traits.add(str(ancestry_name).strip().lower())
+    h_low = str(heritage_name or "").strip().lower()
+    if not h_low:
+        return traits
+    hybrid_map = {
+        "aiuvarin": "elf",
+        "half-elf": "elf",
+        "dromaar": "orc",
+        "half-orc": "orc",
+        "undine": "undine",
+        "sylph": "sylph",
+        "ifrit": "ifrit",
+        "oread": "oread",
+        "suli": "suli",
+        "talos": "talos",
+        "ardande": "ardande",
+        "changeling": "changeling",
+        "nephilim": "nephilim",
+        "tiefling": "nephilim",
+        "aasimar": "nephilim",
+        "dragonblood": "dragonblood",
+        "beastkin": "beastkin",
+        "duskwalker": "duskwalker",
+        "aphorite": "aphorite",
+        "ganzi": "ganzi",
+        "reflection": "reflection",
+    }
+    for key, trait in hybrid_map.items():
+        if key in h_low:
+            traits.add(trait)
+    return traits
+
+
 class PF2eGenerator:
     def __init__(self) -> None:
         self.ancestries = {a["name"].lower(): a for a in load_data("ancestries.json")}
@@ -2147,11 +2184,12 @@ class PF2eGenerator:
 
         # Level 1 Ancestry Feat
         anc_l1 = anc["name"].lower()
+        anc_traits_l1 = _ancestry_feat_traits(anc["name"], heritage_data.get("name", ""))
         lvl1_anc_feats = [
             f for f in self.feats
             if f.get("category") == "ancestry"
             and f.get("level") == 1
-            and anc_l1 in [t.lower() for t in f.get("traits", [])]
+            and bool(anc_traits_l1 & {t.lower() for t in f.get("traits", [])})
             and f["name"].lower() not in added_feat_names
             and check_feat_prerequisites(f, {}, {cf.name for cf in chosen_feats}, mods, 1, subclass_name=sub_n_val)
         ]
@@ -2363,7 +2401,7 @@ class PF2eGenerator:
                     f for f in self.feats
                     if f.get("category") == "ancestry"
                     and f.get("level") == 1
-                    and anc_l1 in [t.lower() for t in f.get("traits", [])]
+                    and bool(anc_traits_l1 & {t.lower() for t in f.get("traits", [])})
                     and f["name"].lower() not in owned_f_names
                     and check_feat_prerequisites(f, pre_skill_ranks, {cf.name for cf in chosen_feats}, mods, 3, subclass_name=sub_n_val, archetype_name=arch_n_val)
                 ]
@@ -2455,7 +2493,7 @@ class PF2eGenerator:
                 f for f in self.feats
                 if f.get("category") == "ancestry"
                 and f.get("level") == 5
-                and anc_l1 in [t.lower() for t in f.get("traits", [])]
+                and bool(anc_traits_l1 & {t.lower() for t in f.get("traits", [])})
                 and check_feat_prerequisites(f, pre_skill_ranks, {cf.name for cf in chosen_feats}, mods, 5, subclass_name=sub_n_val, archetype_name=arch_n_val)
             ]
             if lvl5_anc_feats:
@@ -2650,7 +2688,7 @@ class PF2eGenerator:
                 f for f in self.feats
                 if f.get("category") == "ancestry"
                 and f.get("level") in (5, 9)
-                and anc_l1 in [t.lower() for t in f.get("traits", [])]
+                and bool(anc_traits_l1 & {t.lower() for t in f.get("traits", [])})
                 and f["name"].lower() not in owned_f_names
                 and check_feat_prerequisites(f, pre_skill_ranks, {cf.name for cf in chosen_feats}, mods, 9, subclass_name=sub_n_val, archetype_name=arch_n_val)
             ]
@@ -2768,7 +2806,7 @@ class PF2eGenerator:
                 f for f in self.feats
                 if f.get("category") == "ancestry"
                 and f.get("level") == 1
-                and anc_l1 in [t.lower() for t in f.get("traits", [])]
+                and bool(anc_traits_l1 & {t.lower() for t in f.get("traits", [])})
                 and f["name"].lower() not in owned_ap
                 and check_feat_prerequisites(f, pre_skill_ranks, {cf.name for cf in chosen_feats}, mods, level, subclass_name=sub_n_val, archetype_name=arch_n_val)
             ]
@@ -3322,7 +3360,7 @@ class PF2eGenerator:
                     f for f in self.feats
                     if f.get("category") == "ancestry"
                     and f.get("target_level") == 5
-                    and anc_name_lower in [t.lower() for t in f.get("traits", [])]
+                    and bool(_ancestry_feat_traits(anc_name_lower, str(current_char.get("heritage", ""))) & {t.lower() for t in f.get("traits", [])})
                     and f["name"] not in existing_feat_names
                     and _lu_valid(f, 5)
                 ]
@@ -3350,7 +3388,7 @@ class PF2eGenerator:
                             f for f in self.feats
                             if f.get("category") == "ancestry"
                             and f.get("target_level", 1) <= 5
-                            and anc_name_lower in [t.lower() for t in f.get("traits", [])]
+                            and bool(_ancestry_feat_traits(anc_name_lower, str(current_char.get("heritage", ""))) & {t.lower() for t in f.get("traits", [])})
                             and f["name"] not in existing_feat_names
                             and _lu_valid(f, 5)
                         ]
@@ -3473,7 +3511,7 @@ class PF2eGenerator:
                     f for f in self.feats
                     if f.get("category") == "ancestry"
                     and f.get("target_level") in (1, 5, 9)
-                    and (not anc_name_lower or anc_name_lower in [t.lower() for t in f.get("traits", [])])
+                    and (not anc_name_lower or bool(_ancestry_feat_traits(anc_name_lower, str(current_char.get("heritage", ""))) & {t.lower() for t in f.get("traits", [])}))
                     and f["name"] not in existing_feat_names
                     and _lu_valid(f, 9)
                 ]
