@@ -1221,11 +1221,60 @@ function updateHeritageDropdown() {
         .replace(/'/g, '&#39;');
     }
 
+    const CUSTOM_GEAR_ICON_SLUGS = {
+      // Optional local files under app/static/icons/<slug>.svg (e.g., "lesser-healing-potion": "lesser-healing-potion.svg")
+    };
+
     function getGearSvgIcon(name, kind = 'gear') {
-      const low = `${name || ''} ${kind || ''}`.toLowerCase();
-      if (low.includes('potion') || low.includes('healing') || low.includes('elixir') || low.includes('vial') || low.includes('mutagen')) {
+      const cleanName = String(name || '').trim();
+      const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      if (CUSTOM_GEAR_ICON_SLUGS[slug]) {
+        const iconUrl = `/static/icons/${encodeURIComponent(CUSTOM_GEAR_ICON_SLUGS[slug])}`;
+        return `<img class="gear-tile-svg" src="${iconUrl}" alt="${escapeHtml(cleanName)}" onerror="this.style.display='none'" />`;
+      }
+
+      const low = `${cleanName} ${kind || ''}`.toLowerCase();
+
+      // Alchemical bombs & vials
+      if (low.includes("alchemist's fire") || low.includes("alchemists fire")) {
+        return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#ea580c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14" r="6"/><path d="M12 8V5"/><path d="M15 4c0-1.5-1.5-2.5-3-2.5 0 1.5-1.5 2-1.5 3.5"/><path d="M10 14c0-1.5 2-2.5 2-4 1.5 1 2 2.2 2 3.5a2 2 0 0 1-4 .5z"/></svg>`;
+      }
+      if (low.includes("bottled lightning")) {
+        return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#eab308" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14" r="6"/><path d="M12 8V5"/><path d="M13 11l-3 3.5h2.5L11 18"/></svg>`;
+      }
+      if (low.includes("acid flask")) {
+        return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#65a30d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v4l-4 7a4 4 0 0 0 3.5 6h5a4 4 0 0 0 3.5-6l-4-7V3"/><path d="M8 15h8"/></svg>`;
+      }
+      if (low.includes("frost vial")) {
+        return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v4l-4 7a4 4 0 0 0 3.5 6h5a4 4 0 0 0 3.5-6l-4-7V3"/><path d="M12 11v6"/><path d="M9.5 14h5"/></svg>`;
+      }
+
+      // Silversheen & elixirs vs. healing potions
+      if (low.includes("silversheen")) {
+        return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4v4l3 5a5 5 0 0 1-4.5 7.5h-1A5 5 0 0 1 7 12l3-5V3z"/><path d="M16 7l1.5-1.5"/><path d="M18 10h2"/></svg>`;
+      }
+      if (low.includes("healing potion")) {
+        return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v4l-4.5 7.5A4 4 0 0 0 9 20.5h6a4 4 0 0 0 3.5-6L14 7V3"/><path d="M12 11v5"/><path d="M9.5 13.5h5"/></svg>`;
+      }
+      if (low.includes("elixir") || low.includes("mutagen") || low.includes("potion") || low.includes("vial")) {
         return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v4l-4.5 7.5A4 4 0 0 0 9 20.5h6a4 4 0 0 0 3.5-6L14 7V3"/><path d="M7.5 14h9"/></svg>`;
       }
+
+      // Adventurer's Pack & camp/travel gear
+      if (low.includes("adventurer's pack") || low.includes("adventurers pack") || low.includes("backpack") || low.includes("pack")) {
+        return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="7" width="14" height="13" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/><path d="M5 12h14"/><path d="M9 12v3"/><path d="M15 12v3"/></svg>`;
+      }
+      if (low.includes("rope") || low.includes("grappling")) {
+        return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#92400e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/><path d="M17 17l3 3"/></svg>`;
+      }
+      if (low.includes("torch") || low.includes("lantern")) {
+        return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c2 2.2 2.5 4.2 1 6 1.8-.3 3-1.6 3-3.5 2 1.8 2 5-1 7H9c-3-2-3-5.2-1-7 0 1.9 1.2 3.2 3 3.5-1.5-1.8-1-3.8 1-6z"/><path d="M10 13h4l-1 9h-2l-1-9z"/></svg>`;
+      }
+      if (low.includes("rations") || low.includes("waterskin") || low.includes("bedroll")) {
+        return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#7c2d12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="6"/><path d="M8 6v12"/><path d="M16 6v12"/></svg>`;
+      }
+
+      // Ammo, shields, armor, tools
       if (low.includes('arrow') || low.includes('bolt') || low.includes('ammo') || low.includes('quiver') || low.includes('sling') || low.includes('dart')) {
         return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#b45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5"/><path d="M14 5h5v5"/><path d="M7 14l3 3"/></svg>`;
       }
@@ -1235,9 +1284,10 @@ function updateHeritageDropdown() {
       if (low.includes('armor') || low.includes('mail') || low.includes('plate') || low.includes('leather') || low.includes('breastplate') || low.includes('hide')) {
         return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#4338ca" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 2h4l4-2 3 4-3 3v9H6v-9L3 8l3-4z"/></svg>`;
       }
-      if (low.includes('rope') || low.includes('grappling') || low.includes('pack') || low.includes('torch') || low.includes('lantern') || low.includes('tools') || low.includes('repair')) {
-        return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/><path d="M12 12v4"/></svg>`;
+      if (low.includes('tools') || low.includes('kit') || low.includes('repair') || low.includes('lockpick')) {
+        return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`;
       }
+
       return `<svg class="gear-tile-svg" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>`;
     }
 
