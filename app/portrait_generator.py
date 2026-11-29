@@ -102,7 +102,20 @@ _ANCESTRY_VISUALS = {
     "tengu": "corvid bird-folk humanoid with dark feathers, beak, and taloned feet",
     "surki": "chitinous insectoid humanoid with compound eyes, antennae, and carapaced limbs",
     "automaton": "ancient clockwork and stone construct humanoid with glowing core seams",
-    "leshy": "plant-folk humanoid with leaf foliage, bark skin, and vine details",
+    "leshy": "small plant-folk spirit humanoid with leaf foliage, bark skin, and vine limbs",
+    "yaoguai": "mythic awakened nature spirit humanoid with gnarled bark, blooming branches, and glowing primal eyes",
+    "awakened animal": "upright anthropomorphic wild beast humanoid in adventurer gear",
+    "conrasu": "wooden humanoid exoskeleton housing a glowing cosmic orb core with thorny branches",
+    "ghoran": "floral plant-folk humanoid with layered petal crest and woody sinew",
+    "poppet": "small stitched cloth and wooden clockwork doll construct adventurer",
+    "kitsune": "fox-folk humanoid with pointed fox ears and bushy fox tail",
+    "catfolk": "feline humanoid with fur, cat ears, and tail",
+    "lizardfolk": "reptilian humanoid with scales, snout, and heavy tail",
+    "ratfolk": "small rodent humanoid with whiskers, ears, and tail",
+    "kobold": "small draconic reptilian humanoid with horns and scaly snout",
+    "anadi": "humanoid with subtle spider-like eyes and woven silk garments",
+    "strix": "winged humanoid with large dark feathered wings and pointed ears",
+    "fetchling": "pale shadow-touched humanoid with glowing eyes and wispy dark aura",
     "orc": "muscular orc with tusks and rugged build",
     "goblin": "small wiry goblin with large ears and wide grin",
     "dwarf": "stocky bearded dwarf with broad shoulders",
@@ -112,10 +125,24 @@ _ANCESTRY_VISUALS = {
     "human": "human adventurer",
 }
 
+_HERITAGE_VISUALS = {
+    "awakened plant": "living bark skin, blooming vines, moss, and leafy branches",
+    "awakened beast": "bestial features, fur, and wild fangs",
+    "awakened object": "animated antique relic body with carved wood and brass",
+    "metallic": "gleaming metallic scales",
+    "brutal": "heavy battle-scarred bone frame",
+    "woodland": "forest-garbed woodland",
+    "arctic": "frost-rimed winter",
+    "volcanic": "ember-veined ash",
+}
+
 _COMPANION_VISUALS = {
     "owl": "small feathered owl perched nearby",
     "wolf": "gray wolf companion beside them",
+    "hound": "hunting hound companion beside them",
+    "dog": "loyal dog companion beside them",
     "bear": "brown bear companion beside them",
+    "cat": "panther feline companion beside them",
     "bird": "bird of prey companion nearby",
     "drake": "small drake companion nearby",
     "eidolon": "construct guardian eidolon with golden-gilded plating and heavy fists",
@@ -124,50 +151,55 @@ _COMPANION_VISUALS = {
 
 
 def _visual_ancestry_phrase(anc_label: str, her_label: str) -> str:
-    combined = f"{her_label} {anc_label}".lower()
+    anc_low = (anc_label or "").lower()
+    her_low = (her_label or "").lower()
+    combined = f"{her_low} {anc_low}"
+
     base = None
     for key, desc in _ANCESTRY_VISUALS.items():
-        if re.search(rf"\b{re.escape(key)}\b", combined):
+        if re.search(rf"\b{re.escape(key)}\b", anc_low):
             base = desc
             break
+    if not base:
+        for key, desc in _ANCESTRY_VISUALS.items():
+            if re.search(rf"\b{re.escape(key)}\b", combined):
+                base = desc
+                break
     if not base:
         clean_anc = re.sub(r"\([^)]*\)", "", anc_label or "").strip() or "fantasy humanoid"
         base = clean_anc.lower()
 
-    her_low = (her_label or "").lower()
-    modifiers = []
-    if "metallic" in her_low or "gold" in her_low or "bronze" in her_low or "silver" in her_low or "copper" in her_low:
-        modifiers.append("metallic sheen")
-    if "brutal" in her_low:
-        modifiers.append("battle-scarred")
-    if "undead" in her_low or "wraith" in her_low or "ash" in her_low:
-        modifiers.append("ashen undead")
+    her_traits = []
+    for key, desc in _HERITAGE_VISUALS.items():
+        if re.search(rf"\b{re.escape(key)}\b", her_low):
+            her_traits.append(desc)
 
-    if modifiers:
-        return f"{', '.join(modifiers)} {base}"
+    if her_traits:
+        return f"{base} with {', '.join(her_traits)}"
     return base
 
 
-def _visual_gear_phrases(eq: Dict[str, Any]) -> list[str]:
+def _visual_gear_phrases(d: Dict[str, Any]) -> list[str]:
     phrases: list[str] = []
-    armor = _extract_label(eq.get("armor"), "")
-    shield = _extract_label(eq.get("shield"), "")
-    strikes = [
-        _extract_label(s, "")
-        for s in (eq.get("strikes") or [])
-        if _extract_label(s, "")
-    ]
+    eq = d.get("equipment") if isinstance(d.get("equipment"), dict) else {}
+
+    armor = _extract_label(eq.get("armor") or d.get("armor"), "")
+    shield = _extract_label(eq.get("shield") or d.get("shield"), "")
+    raw_strikes = eq.get("strikes") or d.get("strikes") or eq.get("weapons") or []
+    strikes = [_extract_label(s, "") for s in raw_strikes if _extract_label(s, "")]
 
     if armor:
         a_low = armor.lower()
         if "plate" in a_low:
-            phrases.append("wearing plate armor")
+            phrases.append("wearing heavy plate armor")
         elif "mail" in a_low or "chain" in a_low:
             phrases.append("wearing chainmail")
         elif "leather" in a_low or "hide" in a_low:
             phrases.append("wearing worn leather armor")
         else:
-            phrases.append(f"wearing {re.sub(r'^[+0-9]+\s*(resilient|potency)?\s*', '', a_low).strip()}")
+            cleaned_a = re.sub(r"^[+0-9]+\s*(resilient|potency)?\s*", "", a_low).strip()
+            if cleaned_a:
+                phrases.append(f"wearing {cleaned_a}")
 
     if shield:
         s_low = shield.lower()
@@ -196,7 +228,7 @@ def _visual_gear_phrases(eq: Dict[str, Any]) -> list[str]:
             break
 
     if seen_weapons:
-        phrases.append(f"carrying {' and '.join(seen_weapons)}")
+        phrases.append(f"holding {' and '.join(seen_weapons)}")
 
     return phrases
 
@@ -238,12 +270,11 @@ def build_highland_realism_prompt(char_data: Dict[str, Any]) -> str:
     if role_bits:
         subject = f"{subject}, {' '.join(dict.fromkeys(role_bits))}"
 
-    eq = d.get("equipment") if isinstance(d.get("equipment"), dict) else {}
-    details = _visual_gear_phrases(eq) + _visual_partner_phrases(d)
+    details = _visual_gear_phrases(d) + _visual_partner_phrases(d)
     detail_str = f", {', '.join(details)}" if details else ""
 
     return (
-        f"Full-body character art of a {subject}{detail_str}. "
+        f"Full-body fantasy character illustration of a {subject}{detail_str}. "
         f"Highland realism painting style, crisp details, solid plain light off-white background, "
         f"no scenery, no text."
     )
