@@ -212,6 +212,7 @@ def compute_strike(
     sneak_attack_dice: Optional[str] = None,
     rage_bonus: Optional[int] = None,
     extra_note: Optional[str] = None,
+    untrained: bool = False,
 ) -> Strike:
     """
     Pure PF2e Remaster Strike calculation.
@@ -229,7 +230,7 @@ def compute_strike(
     potency = tiers["potency"]
     dice_count = tiers["dice_count"]
 
-    prof_bonus = 2 + get_weapon_prof_bonus_delta(class_name, lvl)
+    prof_bonus = 0 if untrained else (2 + get_weapon_prof_bonus_delta(class_name, lvl))
     is_finesse = "finesse" in traits_low
     is_agile = "agile" in traits_low
     is_thrown = any(t.startswith("thrown") for t in traits_low)
@@ -332,7 +333,7 @@ def compute_alchemical_bomb_strike(
     """Computes an Alchemical Bomb Strike using exact weapon proficiency + DEX + item bonus."""
     lvl = max(1, min(20, int(level)))
     mods = normalize_attr_mods(attrs)
-    prof_bonus = 2 + get_weapon_prof_bonus_delta(class_name, lvl)
+    prof_bonus = 0 if untrained else (2 + get_weapon_prof_bonus_delta(class_name, lvl))
     item_bonus = int(bomb_spec.get("item_bonus") or 0)
     atk_bonus = lvl + prof_bonus + mods["dex"] + item_bonus
     dmg_desc = f"{bomb_spec['dice']} + {bomb_spec['persistent']} + {bomb_spec['splash']}"
@@ -424,6 +425,13 @@ def dedupe_and_recompute_strikes(
         is_rage = "(rage strike)" in low_name
         rage_bonus = (2 if level < 7 else 6) if is_rage else None
 
+        st_untrained = bool(st_dict.get("untrained"))
+        if not st_untrained and (class_name or "").strip().lower() == "monk":
+            w_cat = str((w_entry or {}).get("category") or "").strip().lower()
+            is_unarmed_strike = is_natural_or_unarmed_strike(raw_name, traits)
+            is_ranged_st = is_ranged_strike(raw_name, traits, weapon_entry=w_entry)
+            if not is_unarmed_strike and w_cat == "martial" and not is_ranged_st:
+                st_untrained = True
         computed = compute_strike(
             name=clean_base,
             base_dice=base_dice,
@@ -437,6 +445,7 @@ def dedupe_and_recompute_strikes(
             weapon_entry=w_entry,
             sneak_attack_dice=sneak_attack_dice,
             rage_bonus=rage_bonus,
+            untrained=st_untrained,
         )
         computed.bespoke = is_bespoke
 

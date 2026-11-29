@@ -1076,6 +1076,30 @@ def enrich_feat_description(feat_name: str, raw_desc: str) -> str:
     return cleaned
 
 
+def _weapon_prof_feat_boost(feat_name: str, class_name: str, owned_names: set, char_level: int) -> float:
+    fl = (feat_name or "").strip().lower()
+    if not fl:
+        return 0.0
+    cls_l = (class_name or "").strip().lower()
+    owned_l = {str(n).strip().lower() for n in (owned_names or set())}
+    is_monk_wep_feat = fl in {"monastic weaponry", "monastic archer stance"} or "monastic weapon" in fl
+    is_wep_prof_feat = (
+        is_monk_wep_feat
+        or "weapon proficiency" in fl
+        or "weapon familiarity" in fl
+        or "ancestral weaponry" in fl
+    )
+    if not is_wep_prof_feat:
+        return 0.0
+    level_scale = 1.0 + max(0, int(char_level or 1) - 1) * 0.25
+    boost = 3.5 * level_scale
+    if cls_l == "monk" and is_monk_wep_feat:
+        boost += 4.5 * level_scale
+    if any("weapon familiarity" in o or "monastic weaponry" in o or "weapon proficiency" in o for o in owned_l):
+        boost *= 0.65
+    return boost
+
+
 def pick_weighted_feat(
     candidates: list,
     class_name: str,
@@ -1096,7 +1120,14 @@ def pick_weighted_feat(
     ]
     if not valid:
         return None
-    weights = [calculate_feat_weight(f, class_name, owned_names, skill_ranks) for f in valid]
+    weights = [
+        max(
+            0.1,
+            calculate_feat_weight(f, class_name, owned_names, skill_ranks)
+            + _weapon_prof_feat_boost(f.get("name", ""), class_name, owned_names, char_level),
+        )
+        for f in valid
+    ]
     if sum(weights) <= 0:
         return random.choice(valid)
     return random.choices(valid, weights=weights, k=1)[0]
@@ -1632,12 +1663,8 @@ def enforce_weapon_loadout(
             or favored_name.lower() in monk_simple_favored
             or any(k in favored_name.lower() for k in ("staff", "spear", "dagger", "mace", "club", "sling", "crossbow"))
         )
-        skip_martial_for_monk = (
-            cls_low_guard == "monk"
-            and bool(favored_name)
-            and favored_name.lower() not in unarmed_favored
-            and not is_monk_eligible_favored
-        )
+        # Allow non-monk favored weapons to appear on the sheet rather than silently erasing them
+        skip_martial_for_monk = False
         if favored_name and favored_name.lower() not in unarmed_favored and not skip_martial_for_monk:
             fav_low = favored_name.lower()
             fav_strike = _build_weapon_strike_entry(favored_name, level, mods, cls_name, strike_cls)
