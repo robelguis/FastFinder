@@ -2128,8 +2128,11 @@ function updateHeritageDropdown() {
       issues.push("Missing Ancestry.");
     }
 
+    const subName = typeof c.subclass === "object" && c.subclass !== null
+      ? (c.subclass.name || c.subclass.title || "")
+      : String(c.subclass || "").trim();
     if (cls) {
-      passes.push(`Class: ${cls}${c.subclass ? ` (${c.subclass})` : ""}`);
+      passes.push(`Class: ${cls}${subName ? ` (${subName})` : ""}`);
     } else {
       issues.push("Missing Class.");
     }
@@ -2152,8 +2155,16 @@ function updateHeritageDropdown() {
     }
 
     // 3. Ability Modifiers
-    const attrs = c.attributes && typeof c.attributes === "object" ? c.attributes : {};
+    const rawAttrs = c.attributes && typeof c.attributes === "object" ? c.attributes : {};
     const attrKeys = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"];
+    const attrs = {};
+    for (const k of attrKeys) {
+      const shortK = k.slice(0, 3).toUpperCase();
+      const cand = rawAttrs[k] ?? rawAttrs[shortK] ?? rawAttrs[shortK.toLowerCase()];
+      if (cand !== undefined && cand !== null && cand !== "" && !Number.isNaN(Number(cand))) {
+        attrs[k] = Number(cand);
+      }
+    }
     const presentAttrs = attrKeys.filter((a) => typeof attrs[a] === "number");
     if (presentAttrs.length === 6) {
       const outOfRange = attrKeys.filter((a) => attrs[a] < -5 || attrs[a] > 10);
