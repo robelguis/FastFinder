@@ -337,7 +337,7 @@ def _distill_sheet_visual_prompt(char_data: Dict[str, Any], account_id: str, api
             if not text and isinstance(result.get("choices"), list) and result["choices"]:
                 msg = result["choices"][0].get("message") or {}
                 text = str(msg.get("content") or "").strip()
-        text = re.sub(r"\s+", " ", text).strip(' "'')
+        text = re.sub(r"\s+", " ", text).strip(' "\'')
         if len(text) >= 25:
             return text[:450]
     except Exception:
