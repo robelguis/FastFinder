@@ -180,7 +180,7 @@ CLASS_FOCUS_SPELLS: Dict[str, Dict[str, Any]] = {
         "attr": "wis",
         "spells": [
             {
-                "name": "Ki Strike",
+                "name": "Qi Strike",
                 "actions": "1 action",
                 "traits": ["Concentrate", "Divine", "Focus"],
                 "range": "Self",
@@ -501,7 +501,7 @@ def resolve_focus_spells(
         # Map feats to Ki spells (supports Remaster & legacy Qi entries)
         ki_map = {
             "ki strike": {
-                "name": "Ki Strike",
+                "name": "Qi Strike",
                 "actions": "1 action",
                 "traits": ["Concentrate", "Divine", "Focus"],
                 "range": "Self",
@@ -509,7 +509,7 @@ def resolve_focus_spells(
                 "description": "Make an unarmed Strike with a +1 status bonus to hit and extra 1d6 force or elemental damage per rank."
             },
             "qi spells": {
-                "name": "Ki Strike",
+                "name": "Qi Strike",
                 "actions": "1 action",
                 "traits": ["Concentrate", "Divine", "Focus"],
                 "range": "Self",

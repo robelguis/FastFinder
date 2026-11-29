@@ -1102,7 +1102,8 @@ def resolve_equipment(
         armor_name = format_runed_armor_name("Explorer's Clothing", lvl)
         armor_item = Item(name=armor_name, bulk="L", cost_sp=1)
         if cls_key == "monk":
-            unarm_prof = (8 + lvl) if lvl >= 17 else ((6 + lvl) if lvl >= 13 else (4 + lvl))
+            # PF2e Remaster Monk unarmored defense: Trained (L1: 2+lvl), Expert (L7: 4+lvl), Master (L13: 6+lvl), Legendary (L17: 8+lvl)
+            unarm_prof = (8 + lvl) if lvl >= 17 else ((6 + lvl) if lvl >= 13 else ((4 + lvl) if lvl >= 7 else (2 + lvl)))
         else:
             unarm_prof = (2 + lvl)
         calculated_ac = 10 + 0 + min(dex_mod, 5) + unarm_prof + armor_pot

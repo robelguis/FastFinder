@@ -387,13 +387,25 @@ def select_deity(
             alt_matches = len(alt_low & domain_hints)
             score += prim_matches * 7.0 + alt_matches * 3.5
 
-        # Favored weapon alignment with concept text (handles "great axe" -> "greataxe")
+        # Favored weapon alignment with concept text & class weapon proficiency fit
         fav_wep = str(d.get("favored_weapon") or "").strip().lower()
-        if fav_wep and concept_low:
-            norm_concept = re.sub(r"[\s\-]+", "", concept_low)
-            norm_wep = re.sub(r"[\s\-]+", "", fav_wep)
-            if fav_wep in concept_low or (len(norm_wep) >= 4 and norm_wep in norm_concept):
-                score += 65.0
+        norm_concept = re.sub(r"[\s\-]+", "", concept_low) if concept_low else ""
+        norm_wep = re.sub(r"[\s\-]+", "", fav_wep) if fav_wep else ""
+        explicit_wep_match = bool(
+            fav_wep and concept_low and (fav_wep in concept_low or (len(norm_wep) >= 4 and norm_wep in norm_concept))
+        )
+        if explicit_wep_match:
+            score += 65.0
+        elif cls_low == "monk" and fav_wep:
+            simple_or_unarmed = {
+                "club", "dagger", "gauntlet", "heavy crossbow", "light mace",
+                "mace", "quarterstaff", "sickle", "spear",
+                "staff", "sling", "blowgun", "crossbow", "fist", "unarmed"
+            }
+            if fav_wep in simple_or_unarmed or any(k in fav_wep for k in ("staff", "spear", "dagger", "mace", "fist", "club", "sling")):
+                score += 12.0
+            else:
+                score -= 25.0
 
         # Background / concept keyword overlap with deity name, skills, or description
         desc_low = str(d.get("description") or "").lower()

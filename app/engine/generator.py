@@ -1619,15 +1619,35 @@ def enforce_weapon_loadout(
     if not strict_only_weapon:
         favored_name = (getattr(deity_summary, "favored_weapon", None) or "").strip()
         unarmed_favored = {"fist", "fists", "claw", "claws", "jaws", "bite", "horn", "horns", "unarmed"}
-        if favored_name and favored_name.lower() not in unarmed_favored:
+        cls_low_guard = (cls_name or "").strip().lower()
+        fav_info = _get_equipment_weapon_lookup().get(favored_name.lower()) or {} if favored_name else {}
+        fav_cat = str(fav_info.get("category") or "").strip().lower()
+        monk_simple_favored = {
+            "club", "dagger", "gauntlet", "heavy crossbow", "light mace",
+            "mace", "quarterstaff", "sickle", "spear",
+            "staff", "sling", "blowgun", "crossbow"
+        }
+        is_monk_eligible_favored = (
+            fav_cat == "simple"
+            or favored_name.lower() in monk_simple_favored
+            or any(k in favored_name.lower() for k in ("staff", "spear", "dagger", "mace", "club", "sling", "crossbow"))
+        )
+        skip_martial_for_monk = (
+            cls_low_guard == "monk"
+            and bool(favored_name)
+            and favored_name.lower() not in unarmed_favored
+            and not is_monk_eligible_favored
+        )
+        if favored_name and favored_name.lower() not in unarmed_favored and not skip_martial_for_monk:
             fav_low = favored_name.lower()
-            already_has_fav = any(
-                fav_low in str(getattr(s, "name", None) or (s.get("name") if isinstance(s, dict) else "") or "").lower()
-                for s in non_natural_strikes
-            )
-            if not already_has_fav:
-                fav_strike = _build_weapon_strike_entry(favored_name, level, mods, cls_name, strike_cls)
-                non_natural_strikes.insert(0, fav_strike)
+            fav_strike = _build_weapon_strike_entry(favored_name, level, mods, cls_name, strike_cls)
+            non_natural_strikes = [
+                s for s in non_natural_strikes
+                if fav_low not in str(getattr(s, "name", None) or (s.get("name") if isinstance(s, dict) else "") or "").lower()
+            ]
+            non_natural_strikes.insert(0, fav_strike)
+        elif skip_martial_for_monk:
+            favored_name = ""
         elif favored_name and favored_name.lower() in unarmed_favored:
             favored_name = ""
 
@@ -1651,11 +1671,14 @@ def enforce_weapon_loadout(
                     else:
                         non_natural_strikes.append(ranged_strike)
 
-        backup_candidates = (
-            ["Shortbow", "Longbow", "Dagger", "Shortsword", "Spear", "Greataxe"]
-            if has_non_ranged_favored
-            else ["Dagger", "Shortsword", "Spear", "Shortbow", "Mace", "Greataxe"]
-        )
+        if cls_low_guard == "monk":
+            backup_candidates = ["Shortbow", "Dagger", "Spear", "Mace", "Staff", "Sling"]
+        else:
+            backup_candidates = (
+                ["Shortbow", "Longbow", "Dagger", "Shortsword", "Spear", "Greataxe"]
+                if has_non_ranged_favored
+                else ["Dagger", "Shortsword", "Spear", "Shortbow", "Mace", "Greataxe"]
+            )
         for cand in backup_candidates:
             if len(non_natural_strikes) >= 2:
                 break
