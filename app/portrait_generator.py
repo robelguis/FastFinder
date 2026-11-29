@@ -430,16 +430,11 @@ def _encode_multipart_form(fields: Dict[str, str]) -> tuple[bytes, str]:
     boundary = f"----FastFinderBoundary{uuid.uuid4().hex}"
     chunks = []
     for k, v in fields.items():
-        chunks.append(f"--{boundary}
-".encode("utf-8"))
-        chunks.append(f'Content-Disposition: form-data; name="{k}"
-
-'.encode("utf-8"))
+        chunks.append(f"--{boundary}\r\n".encode("utf-8"))
+        chunks.append(f'Content-Disposition: form-data; name="{k}"\r\n\r\n'.encode("utf-8"))
         chunks.append(str(v).encode("utf-8"))
-        chunks.append(b"
-")
-    chunks.append(f"--{boundary}--
-".encode("utf-8"))
+        chunks.append(b"\r\n")
+    chunks.append(f"--{boundary}--\r\n".encode("utf-8"))
     return b"".join(chunks), f"multipart/form-data; boundary={boundary}"
 
 
