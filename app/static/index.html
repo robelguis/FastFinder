@@ -2684,5 +2684,24 @@ function updateHeritageDropdown() {
   });
 })();
 </script>
+<script>
+(function(){
+  const inp = document.getElementById("characterPortraitUpload");
+  const img = document.getElementById("characterPortraitImg");
+  const st = document.getElementById("characterPortraitStatus");
+  if (!inp || !img) return;
+  inp.addEventListener("change", (e) => {
+    const file = e.target && e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      img.src = reader.result;
+      img.style.display = "block";
+      if (st) st.style.display = "none";
+    };
+    reader.readAsDataURL(file);
+  });
+})();
+</script>
 </body>
 </html>

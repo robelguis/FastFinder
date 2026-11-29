@@ -1,6 +1,8 @@
 import base64
 import io
 import os
+import urllib.parse
+import urllib.request
 from collections import deque
 from typing import Any, Dict
 
@@ -101,40 +103,63 @@ def build_highland_realism_prompt(char_data: Dict[str, Any]) -> str:
     )
 
 
+def _fetch_pollinations_portrait(prompt: str) -> bytes:
+    encoded = urllib.parse.quote(prompt)
+    url = f"https://image.pollinations.ai/prompt/{encoded}?width=512&height=680&nologo=true"
+    req = urllib.request.Request(url, headers={"User-Agent": "FastFinder/1.0"})
+    with urllib.request.urlopen(req, timeout=25) as resp:
+        data = resp.read()
+    if not data:
+        raise PortraitGenerationError("Fallback portrait provider returned empty data.", status_code=502)
+    return data
+
+
 def generate_character_portrait(char_data: Dict[str, Any]) -> Dict[str, Any]:
-    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-    if not api_key:
-        raise PortraitGenerationError("Missing GEMINI_API_KEY or GOOGLE_API_KEY.", status_code=503)
-
+    prompt = build_highland_realism_prompt(char_data or {})
+    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     model_name = (os.getenv("PORTRAIT_MODEL") or DEFAULT_PORTRAIT_MODEL).strip() or DEFAULT_PORTRAIT_MODEL
-    client = genai.Client(api_key=api_key)
+    allow_fallback = (os.getenv("PORTRAIT_FALLBACK_POLLINATIONS") or "true").strip().lower() not in {"0", "false", "no"}
 
-    try:
-        resp = client.models.generate_content(
-            model=model_name,
-            contents=build_highland_realism_prompt(char_data or {}),
-            config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
-        )
-    except Exception as exc:
-        if _is_quota_error(exc):
-            raise PortraitGenerationError(
-                f"Gemini image quota exceeded (429 RESOURCE_EXHAUSTED) for model '{model_name}'. "
-                "Check billing/quota in Google AI Studio or set PORTRAIT_MODEL.",
-                status_code=429,
-            ) from exc
-        raise PortraitGenerationError(str(exc), status_code=500) from exc
+    if api_key:
+        try:
+            client = genai.Client(api_key=api_key)
+            resp = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
+            )
+            for cand in (getattr(resp, "candidates", None) or []):
+                for part in (getattr(getattr(cand, "content", None), "parts", None) or []):
+                    inline = getattr(part, "inline_data", None)
+                    if inline and getattr(inline, "data", None):
+                        raw = base64.b64decode(inline.data) if isinstance(inline.data, str) else inline.data
+                        cleaned, mime = _strip_outer_background(raw)
+                        return {
+                            "image_base64": base64.b64encode(cleaned).decode("ascii"),
+                            "mime_type": mime,
+                            "style": "Highland realism",
+                            "model": model_name,
+                        }
+        except Exception as exc:
+            if not allow_fallback:
+                if _is_quota_error(exc):
+                    raise PortraitGenerationError(
+                        f"Gemini image quota exceeded (429 RESOURCE_EXHAUSTED) for model '{model_name}'.",
+                        status_code=429,
+                    ) from exc
+                raise PortraitGenerationError(str(exc), status_code=500) from exc
 
-    for cand in (getattr(resp, "candidates", None) or []):
-        for part in (getattr(getattr(cand, "content", None), "parts", None) or []):
-            inline = getattr(part, "inline_data", None)
-            if inline and getattr(inline, "data", None):
-                raw = base64.b64decode(inline.data) if isinstance(inline.data, str) else inline.data
-                cleaned, mime = _strip_outer_background(raw)
-                return {
-                    "image_base64": base64.b64encode(cleaned).decode("ascii"),
-                    "mime_type": mime,
-                    "style": "Highland realism",
-                    "model": model_name,
-                }
+    if allow_fallback:
+        try:
+            raw = _fetch_pollinations_portrait(prompt)
+            cleaned, mime = _strip_outer_background(raw)
+            return {
+                "image_base64": base64.b64encode(cleaned).decode("ascii"),
+                "mime_type": mime,
+                "style": "Highland realism",
+                "model": "pollinations-fallback",
+            }
+        except Exception as exc:
+            raise PortraitGenerationError(f"Portrait generation failed: {exc}", status_code=502) from exc
 
-    raise PortraitGenerationError("Gemini image response contained no image data.", status_code=502)
+    raise PortraitGenerationError("Missing GEMINI_API_KEY or GOOGLE_API_KEY.", status_code=503)
