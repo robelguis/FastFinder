@@ -313,13 +313,13 @@ def _distill_sheet_visual_prompt(char_data: Dict[str, Any], account_id: str, api
     distiller_model = (os.getenv("CLOUDFLARE_DISTILLER_MODEL") or "@cf/meta/llama-4-scout-17b-16e-instruct").strip()
     endpoint = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{distiller_model.lstrip('/')}"
     system_prompt = (
-        "You convert a tabletop RPG character sheet JSON into ONE literal image-generation prompt (max 60 words). "
-        "STRICT RULES: "
-        "1. Translate the ancestry and heritage into plain physical anatomy using ONLY facts explicitly stated in ancestry_description and heritage_description (for example, frog-like amphibian, avian bird-folk, arachnid spider-folk, shadowy diminutive humanoid, plant-folk, etc.). Never output unexplained RPG proper nouns alone. "
-        "2. Weapons are CRITICAL: include ONLY the exact weapons listed in the JSON 'weapons' array, described accurately by their real physical shape (e.g., short curved sickle, leather sling, dagger, shortbow, spear, greataxe). Do NOT substitute a staff, polearm, or sword for a sickle or sling, and do NOT add weapons not in 'weapons'. "
-        "3. Include ONLY the exact armor, shield, and companion listed in the JSON. "
-        "4. Do NOT invent hair color, eye color, scars, poses, magic effects, or scenery not in the JSON. "
-        "5. Strip all game numbers, runes, and rule mechanics. "
+        "You convert a tabletop RPG character sheet JSON into ONE literal image-generation prompt (max 55 words). "
+        "STRICT CLOSED-WORLD RULES: "
+        "1. Describe physical anatomy using ONLY traits explicitly written in ancestry_description and heritage_description. Do NOT guess anatomy from lore words like 'Dendritic', 'Shadow', 'Void', or archetype names like 'Elementalist' unless explicitly stated in those descriptions. Never output unexplained RPG proper nouns alone. "
+        "2. Weapons: include ONLY the exact items in 'weapons', with exact count (no duplicate/extra blades or added polearms/staves/bows). If 'weapons' is empty, state 'unarmed, no weapons'. "
+        "3. Include ONLY 'armor', 'shield', and 'companion' if non-empty in JSON; if empty, do not add armor, shields, or companions. "
+        "4. Do NOT invent hair, eye color, expressions, magic glows, runes, or background scenery. "
+        "5. Strip all numbers and game mechanics. "
         "6. Output ONLY the prompt text ending with: highland realism character concept art, plain solid light off-white background, no text."
     )
     payload = json.dumps(
