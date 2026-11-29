@@ -228,6 +228,10 @@ def export_to_foundry_actor(sheet_or_dict: Union[CharacterSheet, Dict[str, Any]]
             "background": {"value": sheet.background},
             "class": {"value": sheet.character_class},
         },
+        "traits": {
+            "value": [t.lower() for t in (sheet.traits or [])],
+            "rarity": "common",
+        },
     }
 
     return {

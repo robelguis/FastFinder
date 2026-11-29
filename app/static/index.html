@@ -856,6 +856,7 @@ function updateHeritageDropdown() {
     // Reset dropdown options to default
     heritageSelect.innerHTML = '<option value="">Any Heritage</option>';
     
+    const existingLower = new Set();
     // Populate matching official heritages if available
     if (ancestryHeritagesMap[ancestryVal]) {
         ancestryHeritagesMap[ancestryVal].forEach(h => {
@@ -863,7 +864,26 @@ function updateHeritageDropdown() {
             opt.value = h;
             opt.textContent = h;
             heritageSelect.appendChild(opt);
+            existingLower.add(h.toLowerCase());
         });
+    }
+
+    const versatileHeritages = [
+        "Aiuvarin", "Dromaar", "Nephilim", "Dragonblood", "Beastkin",
+        "Changeling", "Duskwalker", "Undine", "Sylph", "Ifrit",
+        "Oread", "Suli", "Talos", "Ardande", "Aphorite", "Ganzi", "Reflection"
+    ];
+    const extraVersatile = versatileHeritages.filter(vh => !existingLower.has(vh.toLowerCase()));
+    if (extraVersatile.length > 0) {
+        const group = document.createElement('optgroup');
+        group.label = 'Versatile Heritages';
+        extraVersatile.forEach(vh => {
+            const opt = document.createElement('option');
+            opt.value = vh;
+            opt.textContent = vh;
+            group.appendChild(opt);
+        });
+        heritageSelect.appendChild(group);
     }
 }
     async function loadOptions(retries = 3) {
