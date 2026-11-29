@@ -1,3 +1,4 @@
+import uuid
 import base64
 import hashlib
 import io
@@ -379,13 +380,13 @@ def _distill_sheet_visual_prompt(char_data: Dict[str, Any], account_id: str, api
     distiller_model = (os.getenv("CLOUDFLARE_DISTILLER_MODEL") or "@cf/meta/llama-4-scout-17b-16e-instruct").strip()
     endpoint = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{distiller_model.lstrip('/')}"
     system_prompt = (
-        "You convert a tabletop RPG character sheet JSON into ONE literal image-generation prompt (max 55 words). "
-        "STRICT CLOSED-WORLD RULES: "
-        "1. Describe physical anatomy using ONLY traits explicitly written in ancestry_description and heritage_description. Do NOT guess anatomy from lore words like 'Dendritic', 'Shadow', 'Void', or archetype names like 'Elementalist' unless explicitly stated in those descriptions. Never output unexplained RPG proper nouns alone. "
-        "2. Include ONLY the exact weapons, armor, shield, and companion listed in the JSON (no extra weapons not in 'weapons'). " "3. Include ONLY 'armor', 'shield', and 'companion' if non-empty in JSON; if empty, do not add armor, shields, or companions. "
-        "4. Do NOT invent hair, eye color, expressions, magic glows, runes, or background scenery. "
-        "5. Strip all numbers and game mechanics. "
-        "6. Output ONLY the prompt text ending with: highland realism character concept art, plain solid light off-white background, no text."
+        "You convert a tabletop RPG character sheet JSON into ONE detailed image-generation prompt (65-95 words) for high-detail painterly fantasy character concept art. "
+        "STRICT RULES: "
+        "1. Translate ancestry and heritage into realistic humanoid proportions with clear physical anatomy from ancestry_description and heritage_description (for example, plant-folk with bark-and-moss skin, humanoid facial structure, and leafy sprouts; or amphibian treefrog-folk with realistic limbs). Never output unexplained RPG proper nouns alone. "
+        "2. Include ONLY the exact weapons, armor, shield, and companion listed in the JSON, rendered with realistic proportions and proper grip. Do not add extra weapons. "
+        "3. Emphasize grounded materials: weathered leather, woven cloth, metal buckles, natural skin/bark textures, and realistic lighting. "
+        "4. Strip all numbers, +1 runes, and game mechanics. "
+        "5. Output ONLY the prompt text, starting with 'Full-body painterly fantasy character concept art of' and ending with 'detailed highland realism illustration style, crisp anatomy, isolated on a pure solid #FFFFFF white background, no scenery, no shadow on ground, no text.'"
     )
     payload = json.dumps(
         {
@@ -394,7 +395,7 @@ def _distill_sheet_visual_prompt(char_data: Dict[str, Any], account_id: str, api
                 {"role": "user", "content": json.dumps(snapshot, ensure_ascii=False)},
             ],
             "temperature": 0.0,
-            "max_tokens": 140,
+            "max_tokens": 220,
         }
     ).encode("utf-8")
     req = urllib.request.Request(
@@ -419,31 +420,62 @@ def _distill_sheet_visual_prompt(char_data: Dict[str, Any], account_id: str, api
                 text = str(msg.get("content") or "").strip()
         text = re.sub(r"\s+", " ", text).strip(' "\'')
         if len(text) >= 25:
-            return text[:450]
+            return text[:900]
     except Exception:
         pass
     return fallback_prompt
 
 
-def _fetch_cloudflare_portrait(prompt: str, account_id: str, api_token: str, cf_model: str) -> tuple[bytes, str]:
+def _encode_multipart_form(fields: Dict[str, str]) -> tuple[bytes, str]:
+    boundary = f"----FastFinderBoundary{uuid.uuid4().hex}"
+    chunks = []
+    for k, v in fields.items():
+        chunks.append(f"--{boundary}
+".encode("utf-8"))
+        chunks.append(f'Content-Disposition: form-data; name="{k}"
+
+'.encode("utf-8"))
+        chunks.append(str(v).encode("utf-8"))
+        chunks.append(b"
+")
+    chunks.append(f"--{boundary}--
+".encode("utf-8"))
+    return b"".join(chunks), f"multipart/form-data; boundary={boundary}"
+
+
+def _run_cloudflare_image_request(prompt: str, account_id: str, api_token: str, cf_model: str) -> tuple[bytes, str]:
     endpoint = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{cf_model.lstrip('/')}"
-    payload = json.dumps(
-        {
-            "prompt": prompt[:2048],
-            "steps": 6,
-        }
-    ).encode("utf-8")
+    model_lower = cf_model.lower()
+    if "flux-2" in model_lower:
+        body_bytes, content_type_hdr = _encode_multipart_form(
+            {
+                "prompt": prompt[:2048],
+                "width": "768",
+                "height": "1024",
+            }
+        )
+    else:
+        body_bytes = json.dumps(
+            {
+                "prompt": prompt[:2048],
+                "width": 768,
+                "height": 1024,
+                "steps": 8,
+            }
+        ).encode("utf-8")
+        content_type_hdr = "application/json"
+
     req = urllib.request.Request(
         endpoint,
-        data=payload,
+        data=body_bytes,
         headers={
             "Authorization": f"Bearer {api_token}",
-            "Content-Type": "application/json",
+            "Content-Type": content_type_hdr,
             "User-Agent": "FastFinder/1.0",
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=45) as resp:
+    with urllib.request.urlopen(req, timeout=55) as resp:
         raw_resp = resp.read()
         content_type = (resp.headers.get("Content-Type") or "").lower()
 
@@ -470,6 +502,16 @@ def _fetch_cloudflare_portrait(prompt: str, account_id: str, api_token: str, cf_
     if not raw:
         raise PortraitGenerationError("Cloudflare Workers AI decoded empty image bytes.", status_code=502)
     return raw, cf_model
+
+
+def _fetch_cloudflare_portrait(prompt: str, account_id: str, api_token: str, cf_model: str) -> tuple[bytes, str]:
+    try:
+        return _run_cloudflare_image_request(prompt, account_id, api_token, cf_model)
+    except Exception:
+        fallback_cf = "@cf/black-forest-labs/flux-1-schnell"
+        if cf_model.strip() != fallback_cf:
+            return _run_cloudflare_image_request(prompt, account_id, api_token, fallback_cf)
+        raise
 
 
 def _fetch_fal_portrait(prompt: str, seed: int, fal_key: str, fal_model: str) -> tuple[bytes, str]:
@@ -533,7 +575,7 @@ def generate_character_portrait(char_data: Dict[str, Any]) -> Dict[str, Any]:
     seed = _stable_character_seed(char_data or {})
     cf_account_id = (os.getenv("CLOUDFLARE_ACCOUNT_ID") or "").strip()
     cf_api_token = (os.getenv("CLOUDFLARE_API_TOKEN") or "").strip()
-    cf_model = (os.getenv("CLOUDFLARE_PORTRAIT_MODEL") or "@cf/black-forest-labs/flux-1-schnell").strip() or "@cf/black-forest-labs/flux-1-schnell"
+    cf_model = (os.getenv("CLOUDFLARE_PORTRAIT_MODEL") or "@cf/black-forest-labs/flux-2-klein-9b").strip() or "@cf/black-forest-labs/flux-2-klein-9b"
     fal_key = (os.getenv("FAL_KEY") or "").strip()
     fal_model = (os.getenv("FAL_PORTRAIT_MODEL") or "fal-ai/flux-2/flash").strip() or "fal-ai/flux-2/flash"
     api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
