@@ -2557,9 +2557,17 @@ function updateHeritageDropdown() {
     // 2. Archetype Dedication Gate (Level 2+)
     const archObj = c.archetype;
     const archName = typeof archObj === "object" ? archObj?.name : (archObj || c.archetype_name);
+    const hasLevel1DedicationFeat = Array.isArray(c.feats) && c.feats.some(f => {
+      const fname = String(f?.name || "").toLowerCase();
+      const fcat = String(f?.category || "").toLowerCase();
+      const ftraits = Array.isArray(f?.traits) ? f.traits.map(t => String(t).toLowerCase()) : [];
+      return fname.includes("dedication") || fcat.includes("archetype") || ftraits.includes("dedication");
+    });
     if (archName && String(archName).toLowerCase() !== "none") {
       if (lvl < 2) {
-        issues.push(`Archetype "${archName}" violates PF2e Level 2+ dedication prerequisite (current level: ${lvl}).`);
+        if (hasLevel1DedicationFeat) {
+          issues.push(`Archetype "${archName}" violates PF2e Level 2+ dedication prerequisite (current level: ${lvl}).`);
+        }
       } else {
         passes.push(`Archetype "${archName}" satisfies Level 2+ dedication gate.`);
       }
