@@ -266,6 +266,53 @@ def _sanitize_fallback_prompt(prompt: str, max_len: int = 220) -> str:
     return cleaned or "fantasy adventurer portrait highland realism"
 
 
+def _fetch_cloudflare_portrait(prompt: str, account_id: str, api_token: str, cf_model: str) -> tuple[bytes, str]:
+    endpoint = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{cf_model.lstrip('/')}"
+    payload = json.dumps(
+        {
+            "prompt": prompt[:2048],
+            "steps": 6,
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        endpoint,
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {api_token}",
+            "Content-Type": "application/json",
+            "User-Agent": "FastFinder/1.0",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=45) as resp:
+        raw_resp = resp.read()
+        content_type = (resp.headers.get("Content-Type") or "").lower()
+
+    if "image/" in content_type:
+        if not raw_resp:
+            raise PortraitGenerationError("Cloudflare Workers AI returned empty image bytes.", status_code=502)
+        return raw_resp, cf_model
+
+    body = json.loads(raw_resp.decode("utf-8"))
+    if body.get("success") is False:
+        errors = body.get("errors") or []
+        detail = "; ".join(str(e.get("message") or e) for e in errors if isinstance(e, dict)) or str(errors)
+        raise PortraitGenerationError(f"Cloudflare Workers AI error: {detail}", status_code=502)
+
+    result = body.get("result") if isinstance(body.get("result"), dict) else body
+    b64_img = result.get("image") if isinstance(result, dict) else None
+    if not b64_img:
+        raise PortraitGenerationError("Cloudflare Workers AI returned no image payload.", status_code=502)
+
+    if isinstance(b64_img, str) and b64_img.startswith("data:"):
+        _, b64_img = b64_img.split(",", 1)
+
+    raw = base64.b64decode(b64_img)
+    if not raw:
+        raise PortraitGenerationError("Cloudflare Workers AI decoded empty image bytes.", status_code=502)
+    return raw, cf_model
+
+
 def _fetch_fal_portrait(prompt: str, seed: int, fal_key: str, fal_model: str) -> tuple[bytes, str]:
     endpoint = f"https://fal.run/{fal_model.lstrip('/')}"
     payload = json.dumps(
@@ -274,51 +321,6 @@ def _fetch_fal_portrait(prompt: str, seed: int, fal_key: str, fal_model: str) ->
             "seed": int(seed) % 2147483647,
             "image_size": "portrait_4_3",
             "num_images": 1,
-            "sync_mode": True,
-            "output_format": "png",
-        }
-    ).encode("utf-8")
-    req = urllib.request.Request(
-        endpoint,
-        data=payload,
-        headers={
-            "Authorization": f"Key {fal_key}",
-            "Content-Type": "application/json",
-            "User-Agent": "FastFinder/1.0",
-        },
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=45) as resp:
-        body = json.loads(resp.read().decode("utf-8"))
-
-    images = body.get("images") or []
-    if not images or not isinstance(images[0], dict) or not images[0].get("url"):
-        raise PortraitGenerationError("fal.ai returned no image output.", status_code=502)
-
-    img_url = str(images[0]["url"])
-    if img_url.startswith("data:"):
-        _, b64_part = img_url.split(",", 1)
-        raw = base64.b64decode(b64_part)
-    else:
-        img_req = urllib.request.Request(img_url, headers={"User-Agent": "FastFinder/1.0"})
-        with urllib.request.urlopen(img_req, timeout=30) as img_resp:
-            raw = img_resp.read()
-
-    if not raw:
-        raise PortraitGenerationError("fal.ai returned empty image bytes.", status_code=502)
-    return raw, fal_model
-
-
-def _fetch_fal_portrait(prompt: str, seed: int, fal_key: str, fal_model: str) -> tuple[bytes, str]:
-    endpoint = f"https://fal.run/{fal_model.lstrip('/')}"
-    payload = json.dumps(
-        {
-            "prompt": prompt,
-            "seed": int(seed) % 2147483647,
-            "image_size": {"width": 768, "height": 1024},
-            "guidance_scale": 3.5,
-            "num_images": 1,
-            "enable_prompt_expansion": False,
             "sync_mode": True,
             "output_format": "png",
         }
@@ -369,11 +371,36 @@ def _fetch_pollinations_portrait(prompt: str, seed: int) -> bytes:
 def generate_character_portrait(char_data: Dict[str, Any]) -> Dict[str, Any]:
     prompt = build_highland_realism_prompt(char_data or {})
     seed = _character_seed(char_data or {})
+    cf_account_id = (os.getenv("CLOUDFLARE_ACCOUNT_ID") or "").strip()
+    cf_api_token = (os.getenv("CLOUDFLARE_API_TOKEN") or "").strip()
+    cf_model = (os.getenv("CLOUDFLARE_PORTRAIT_MODEL") or "@cf/black-forest-labs/flux-1-schnell").strip() or "@cf/black-forest-labs/flux-1-schnell"
     fal_key = (os.getenv("FAL_KEY") or "").strip()
     fal_model = (os.getenv("FAL_PORTRAIT_MODEL") or "fal-ai/flux-2/flash").strip() or "fal-ai/flux-2/flash"
     api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     model_name = (os.getenv("PORTRAIT_MODEL") or DEFAULT_PORTRAIT_MODEL).strip() or DEFAULT_PORTRAIT_MODEL
-    allow_fallback = (os.getenv("PORTRAIT_FALLBACK_POLLINATIONS") or ("false" if fal_key else "true")).strip().lower() not in {"0", "false", "no"}
+    has_primary = bool((cf_account_id and cf_api_token) or fal_key)
+    allow_fallback = (os.getenv("PORTRAIT_FALLBACK_POLLINATIONS") or ("false" if has_primary else "true")).strip().lower() not in {"0", "false", "no"}
+
+    if cf_account_id and cf_api_token:
+        try:
+            raw, used_model = _fetch_cloudflare_portrait(prompt, cf_account_id, cf_api_token, cf_model)
+            cleaned, mime = _strip_outer_background(raw)
+            return {
+                "image_base64": base64.b64encode(cleaned).decode("ascii"),
+                "mime_type": mime,
+                "style": "Highland realism",
+                "model": used_model,
+            }
+        except urllib.error.HTTPError as exc:
+            err_detail = exc.read().decode("utf-8", errors="ignore")[:300]
+            if not allow_fallback:
+                raise PortraitGenerationError(
+                    f"Cloudflare Workers AI portrait request failed ({exc.code}): {err_detail or exc.reason}",
+                    status_code=exc.code if exc.code in (401, 402, 403, 429) else 502,
+                ) from exc
+        except Exception as exc:
+            if not allow_fallback:
+                raise PortraitGenerationError(f"Cloudflare Workers AI portrait generation failed: {exc}", status_code=502) from exc
 
     if fal_key:
         try:
@@ -438,4 +465,4 @@ def generate_character_portrait(char_data: Dict[str, Any]) -> Dict[str, Any]:
         except Exception as exc:
             raise PortraitGenerationError(f"Portrait generation failed: {exc}", status_code=502) from exc
 
-    raise PortraitGenerationError("Missing FAL_KEY (or GEMINI_API_KEY / GOOGLE_API_KEY).", status_code=503)
+    raise PortraitGenerationError("Missing CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN (or FAL_KEY / GEMINI_API_KEY).", status_code=503)
