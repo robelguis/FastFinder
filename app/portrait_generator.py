@@ -2,6 +2,7 @@ import base64
 import hashlib
 import io
 import os
+import re
 import urllib.parse
 import urllib.request
 from collections import deque
