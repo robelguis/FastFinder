@@ -907,6 +907,8 @@ def resolve_feat_subchoices(feat_name: str, existing_feat_names: set, active_dei
         return f"{feat_name} ({random.choice(avail_sparks or spark_types)})"
 
     if "sanctified soul" in fn_lower:
+        if any("sanctified soul" in (fn or "").lower() for fn in existing_feat_names):
+            return ""
         return f"{feat_name} (Holy)"
 
     if "wilderness spotter" in fn_lower:
