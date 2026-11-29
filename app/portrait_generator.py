@@ -276,6 +276,58 @@ def _is_unarmed_strike(label: str) -> bool:
     )
 
 
+def _normalize_weapon_name(name: str) -> str:
+    cleaned = re.sub(r"\s+", " ", str(name or "")).strip()
+    cleaned = re.sub(r"^[+-]\d+\s+", "", cleaned)
+    cleaned = re.sub(r"\b(potency|striking|greater striking|major striking|returning|ghost touch|shifting|flaming|frost|shock|corrosive|thundering|holy|unholy|anarchic|axiomatic)\b", "", cleaned, flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def compute_portrait_visual_signature(char_data: Dict[str, Any]) -> str:
+    """Signature of only the sheet elements that visually change a character's loadout or companions."""
+    d = char_data or {}
+    eq = d.get("equipment") if isinstance(d.get("equipment"), dict) else {}
+    weapons = []
+    for src_list in (eq.get("strikes"), d.get("strikes"), eq.get("weapons"), d.get("weapons")):
+        if isinstance(src_list, list):
+            for item in src_list:
+                if isinstance(item, dict):
+                    traits_text = " ".join(str(t) for t in (item.get("traits") or []))
+                    if "unarmed" in traits_text.lower():
+                        continue
+                lbl = _clean_label(item)
+                norm = _normalize_weapon_name(lbl)
+                if norm and not _is_unarmed_strike(norm) and norm.lower() not in {w.lower() for w in weapons}:
+                    weapons.append(norm)
+    sig_payload = {
+        "ancestry": _clean_label(d.get("ancestry")).lower(),
+        "heritage": _clean_label(d.get("heritage")).lower(),
+        "armor": _normalize_weapon_name(_clean_label(eq.get("armor") or d.get("armor"))).lower(),
+        "shield": _normalize_weapon_name(_clean_label(eq.get("shield") or d.get("shield"))).lower(),
+        "weapons": sorted(w.lower() for w in weapons[:3]),
+        "companion": _extract_companion_summary(d).lower(),
+    }
+    raw_sig = json.dumps(sig_payload, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(raw_sig.encode("utf-8")).hexdigest()[:16]
+
+
+def _stable_character_seed(char_data: Dict[str, Any]) -> int:
+    """Seed anchored to core character identity + visual signature so leveling up keeps the character consistent."""
+    d = char_data or {}
+    core_key = "|".join(
+        [
+            str(d.get("id") or d.get("character_id") or "").strip().lower(),
+            _clean_label(d.get("name")).lower(),
+            _clean_label(d.get("ancestry")).lower(),
+            _clean_label(d.get("heritage")).lower(),
+            _clean_label(d.get("class") or d.get("character_class")).lower(),
+            compute_portrait_visual_signature(d),
+        ]
+    )
+    digest = hashlib.sha256(core_key.encode("utf-8")).hexdigest()
+    return int(digest[:8], 16)
+
+
 def _build_closed_world_sheet_snapshot(d: Dict[str, Any]) -> Dict[str, Any]:
     eq = d.get("equipment") if isinstance(d.get("equipment"), dict) else {}
     strikes = []
@@ -287,8 +339,9 @@ def _build_closed_world_sheet_snapshot(d: Dict[str, Any]) -> Dict[str, Any]:
                     if "unarmed" in traits_text.lower():
                         continue
                 lbl = _clean_label(item)
-                if lbl and not _is_unarmed_strike(lbl) and lbl not in strikes:
-                    strikes.append(lbl)
+                norm_w = _normalize_weapon_name(lbl)
+                if norm_w and not _is_unarmed_strike(norm_w) and norm_w not in strikes:
+                    strikes.append(norm_w)
     return {
         "ancestry": _clean_label(d.get("ancestry")),
         "ancestry_description": re.sub(r"<[^>]+>", " ", str(d.get("ancestry_description") or "")).strip()[:700],
@@ -464,7 +517,8 @@ def _fetch_pollinations_portrait(prompt: str, seed: int) -> bytes:
 
 def generate_character_portrait(char_data: Dict[str, Any]) -> Dict[str, Any]:
     prompt = build_highland_realism_prompt(char_data or {})
-    seed = _character_seed(char_data or {})
+    vis_sig = compute_portrait_visual_signature(char_data or {})
+    seed = _stable_character_seed(char_data or {})
     cf_account_id = (os.getenv("CLOUDFLARE_ACCOUNT_ID") or "").strip()
     cf_api_token = (os.getenv("CLOUDFLARE_API_TOKEN") or "").strip()
     cf_model = (os.getenv("CLOUDFLARE_PORTRAIT_MODEL") or "@cf/black-forest-labs/flux-1-schnell").strip() or "@cf/black-forest-labs/flux-1-schnell"
@@ -485,6 +539,8 @@ def generate_character_portrait(char_data: Dict[str, Any]) -> Dict[str, Any]:
                 "mime_type": mime,
                 "style": "Highland realism",
                 "model": used_model,
+            },
+                "visual_signature": vis_sig,
             }
         except urllib.error.HTTPError as exc:
             err_detail = exc.read().decode("utf-8", errors="ignore")[:300]
@@ -556,6 +612,8 @@ def generate_character_portrait(char_data: Dict[str, Any]) -> Dict[str, Any]:
                 "mime_type": mime,
                 "style": "Highland realism",
                 "model": "pollinations-fallback",
+            },
+                "visual_signature": vis_sig,
             }
         except Exception as exc:
             raise PortraitGenerationError(f"Portrait generation failed: {exc}", status_code=502) from exc
