@@ -311,6 +311,51 @@ def _fetch_fal_portrait(prompt: str, seed: int, fal_key: str, fal_model: str) ->
     return raw, fal_model
 
 
+def _fetch_fal_portrait(prompt: str, seed: int, fal_key: str, fal_model: str) -> tuple[bytes, str]:
+    endpoint = f"https://fal.run/{fal_model.lstrip('/')}"
+    payload = json.dumps(
+        {
+            "prompt": prompt,
+            "seed": int(seed) % 2147483647,
+            "image_size": {"width": 768, "height": 1024},
+            "guidance_scale": 3.5,
+            "num_images": 1,
+            "enable_prompt_expansion": False,
+            "sync_mode": True,
+            "output_format": "png",
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        endpoint,
+        data=payload,
+        headers={
+            "Authorization": f"Key {fal_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "FastFinder/1.0",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=45) as resp:
+        body = json.loads(resp.read().decode("utf-8"))
+
+    images = body.get("images") or []
+    if not images or not isinstance(images[0], dict) or not images[0].get("url"):
+        raise PortraitGenerationError("fal.ai returned no image output.", status_code=502)
+
+    img_url = str(images[0]["url"])
+    if img_url.startswith("data:"):
+        _, b64_part = img_url.split(",", 1)
+        raw = base64.b64decode(b64_part)
+    else:
+        img_req = urllib.request.Request(img_url, headers={"User-Agent": "FastFinder/1.0"})
+        with urllib.request.urlopen(img_req, timeout=30) as img_resp:
+            raw = img_resp.read()
+
+    if not raw:
+        raise PortraitGenerationError("fal.ai returned empty image bytes.", status_code=502)
+    return raw, fal_model
+
+
 def _fetch_pollinations_portrait(prompt: str, seed: int) -> bytes:
     short_prompt = _sanitize_fallback_prompt(prompt)
     encoded = urllib.parse.quote(short_prompt)
