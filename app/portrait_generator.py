@@ -95,62 +95,156 @@ def _extract_label(val: Any, fallback: str = "") -> str:
     return str(val).strip() or fallback
 
 
-def build_highland_realism_prompt(char_data: Dict[str, Any]) -> str:
-    d = char_data or {}
-    name = str(d.get("name") or "Adventurer").strip()
-    level = int(d.get("level") or 1)
-    anc_name = _extract_label(d.get("ancestry"), "Humanoid")
-    her_name = _extract_label(d.get("heritage"), "")
-    cls_name = _extract_label(d.get("class") or d.get("character_class"), "Adventurer")
-    arch_name = _extract_label(d.get("archetype"), "")
-    bg_name = _extract_label(d.get("background"), "")
+_ANCESTRY_VISUALS = {
+    "skeleton": "undead skeletal warrior with exposed bone skull, jaw, and ribcage",
+    "dragonet": "small winged miniature dragon with scaled wings, horns, and sharp teeth",
+    "tengu": "corvid bird-folk humanoid with dark feathers, beak, and taloned feet",
+    "surki": "chitinous insectoid humanoid with compound eyes, antennae, and carapaced limbs",
+    "automaton": "ancient clockwork and stone construct humanoid with glowing core seams",
+    "leshy": "plant-folk humanoid with leaf foliage, bark skin, and vine details",
+    "orc": "muscular orc with tusks and rugged build",
+    "goblin": "small wiry goblin with large ears and wide grin",
+    "dwarf": "stocky bearded dwarf with broad shoulders",
+    "elf": "slender elf with pointed ears",
+    "gnome": "small lively gnome with expressive features",
+    "halfling": "small nimble halfling",
+    "human": "human adventurer",
+}
 
-    eq = d.get("equipment") if isinstance(d.get("equipment"), dict) else {}
-    armor_name = _extract_label(eq.get("armor"), "")
-    shield_name = _extract_label(eq.get("shield"), "")
+_COMPANION_VISUALS = {
+    "owl": "small feathered owl perched nearby",
+    "wolf": "gray wolf companion beside them",
+    "bear": "brown bear companion beside them",
+    "bird": "bird of prey companion nearby",
+    "drake": "small drake companion nearby",
+    "eidolon": "construct guardian eidolon with golden-gilded plating and heavy fists",
+    "construct": "gilded construct sentinel with heavy fists and joints",
+}
+
+
+def _visual_ancestry_phrase(anc_label: str, her_label: str) -> str:
+    combined = f"{her_label} {anc_label}".lower()
+    base = None
+    for key, desc in _ANCESTRY_VISUALS.items():
+        if re.search(rf"\b{re.escape(key)}\b", combined):
+            base = desc
+            break
+    if not base:
+        clean_anc = re.sub(r"\([^)]*\)", "", anc_label or "").strip() or "fantasy humanoid"
+        base = clean_anc.lower()
+
+    her_low = (her_label or "").lower()
+    modifiers = []
+    if "metallic" in her_low or "gold" in her_low or "bronze" in her_low or "silver" in her_low or "copper" in her_low:
+        modifiers.append("metallic sheen")
+    if "brutal" in her_low:
+        modifiers.append("battle-scarred")
+    if "undead" in her_low or "wraith" in her_low or "ash" in her_low:
+        modifiers.append("ashen undead")
+
+    if modifiers:
+        return f"{', '.join(modifiers)} {base}"
+    return base
+
+
+def _visual_gear_phrases(eq: Dict[str, Any]) -> list[str]:
+    phrases: list[str] = []
+    armor = _extract_label(eq.get("armor"), "")
+    shield = _extract_label(eq.get("shield"), "")
     strikes = [
         _extract_label(s, "")
         for s in (eq.get("strikes") or [])
         if _extract_label(s, "")
     ]
 
-    partners = []
+    if armor:
+        a_low = armor.lower()
+        if "plate" in a_low:
+            phrases.append("wearing plate armor")
+        elif "mail" in a_low or "chain" in a_low:
+            phrases.append("wearing chainmail")
+        elif "leather" in a_low or "hide" in a_low:
+            phrases.append("wearing worn leather armor")
+        else:
+            phrases.append(f"wearing {re.sub(r'^[+0-9]+\s*(resilient|potency)?\s*', '', a_low).strip()}")
+
+    if shield:
+        s_low = shield.lower()
+        if "buckler" in s_low:
+            phrases.append("with a small buckler")
+        elif "tower" in s_low:
+            phrases.append("with a tall tower shield")
+        elif "wood" in s_low or "wooden" in s_low:
+            phrases.append("with a round wooden shield")
+        else:
+            phrases.append("with a shield")
+
+    seen_weapons: list[str] = []
+    for raw_w in strikes:
+        w_clean = re.sub(
+            r"\b(\+[0-9]+|striking|major|greater|moderate|lesser|flaming|frost|shock|corrosive|thundering|returning|ghost touch|shifting)\b",
+            "",
+            raw_w.lower(),
+        )
+        w_clean = re.sub(r"\s+", " ", w_clean).strip()
+        if not w_clean or any(k in w_clean for k in ("fist", "claw", "bite", "jaw", "tail", "wing", "unarmed")):
+            continue
+        if w_clean not in seen_weapons:
+            seen_weapons.append(w_clean)
+        if len(seen_weapons) >= 2:
+            break
+
+    if seen_weapons:
+        phrases.append(f"carrying {' and '.join(seen_weapons)}")
+
+    return phrases
+
+
+def _visual_partner_phrases(d: Dict[str, Any]) -> list[str]:
+    out: list[str] = []
+    raw_partners = []
     if isinstance(d.get("companion"), dict) and d["companion"].get("name"):
-        partners.append(d["companion"])
+        raw_partners.append(d["companion"])
     if isinstance(d.get("additional_partners"), list):
         for p in d["additional_partners"]:
             if isinstance(p, dict) and p.get("name"):
-                partners.append(p)
+                raw_partners.append(p)
 
-    partner_clauses = []
-    for p in partners[:2]:
-        p_name = str(p.get("name")).strip()
-        p_type = str(p.get("creature_type") or p.get("sub_type") or p.get("species") or "").strip()
-        partner_clauses.append(f"{p_name} ({p_type})" if p_type else p_name)
+    for p in raw_partners[:2]:
+        blob = " ".join(
+            str(p.get(k) or "")
+            for k in ("name", "creature_type", "sub_type", "species", "kind", "role")
+        ).lower()
+        matched = None
+        for key, desc in _COMPANION_VISUALS.items():
+            if re.search(rf"\b{re.escape(key)}\b", blob):
+                matched = desc
+                break
+        if matched and matched not in out:
+            out.append(matched)
+    return out
 
-    subject_bits = [x for x in (her_name, anc_name, cls_name) if x]
-    subject_line = " ".join(subject_bits)
-    if arch_name:
-        subject_line += f", {arch_name} archetype"
-    if bg_name:
-        subject_line += f", {bg_name} background"
 
-    gear_items = []
-    if armor_name:
-        gear_items.append(f"wearing {armor_name}")
-    if shield_name:
-        gear_items.append(f"with {shield_name}")
-    if strikes:
-        gear_items.append(f"armed with {', '.join(dict.fromkeys(strikes[:3]))}")
+def build_highland_realism_prompt(char_data: Dict[str, Any]) -> str:
+    d = char_data or {}
+    anc_name = _extract_label(d.get("ancestry"), "")
+    her_name = _extract_label(d.get("heritage"), "")
+    cls_name = _extract_label(d.get("class") or d.get("character_class"), "")
+    arch_name = _extract_label(d.get("archetype"), "")
 
-    gear_line = "; ".join(gear_items)
-    companion_line = f" Accompanied by {', '.join(partner_clauses)}." if partner_clauses else ""
+    subject = _visual_ancestry_phrase(anc_name, her_name)
+    role_bits = [x.lower() for x in (cls_name, arch_name) if x]
+    if role_bits:
+        subject = f"{subject}, {' '.join(dict.fromkeys(role_bits))}"
+
+    eq = d.get("equipment") if isinstance(d.get("equipment"), dict) else {}
+    details = _visual_gear_phrases(eq) + _visual_partner_phrases(d)
+    detail_str = f", {', '.join(details)}" if details else ""
 
     return (
-        f"Pathfinder 2e character illustration of {name}, a level {level} {subject_line}"
-        f"{', ' + gear_line if gear_line else ''}.{companion_line} "
-        f"Highland realism painting style, crisp anatomical and material detail, clean plain solid off-white "
-        f"background with no scenery, no text, and no border."
+        f"Full-body character art of a {subject}{detail_str}. "
+        f"Highland realism painting style, crisp details, solid plain light off-white background, "
+        f"no scenery, no text."
     )
 
 
