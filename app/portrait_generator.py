@@ -38,7 +38,8 @@ def _is_quota_error(exc: Exception) -> bool:
     )
 
 
-def _strip_outer_background(raw_bytes: bytes, tolerance: int = 16) -> tuple[bytes, str]:
+def _strip_outer_background(raw_bytes: bytes, tolerance: int = 34) -> tuple[bytes, str]:
+    """Removes solid/studio backgrounds (including interior pockets between limbs/weapons) with soft alpha edges."""
     if Image is None:
         return raw_bytes, "image/png"
     try:
@@ -49,47 +50,91 @@ def _strip_outer_background(raw_bytes: bytes, tolerance: int = 16) -> tuple[byte
     if w < 4 or h < 4:
         return raw_bytes, "image/png"
     pixels = img.load()
-    corners = [pixels[0, 0][:3], pixels[w - 1, 0][:3], pixels[0, h - 1][:3], pixels[w - 1, h - 1][:3]]
-    bg_rgb = tuple(sum(c[i] for c in corners) // 4 for i in range(3))
-    # Only strip if the outer corners are actually a light/neutral backdrop
-    if sum(bg_rgb) < 540:
-        out = io.BytesIO()
-        img.save(out, format="PNG")
-        return out.getvalue(), "image/png"
 
-    def _matches(rgb: tuple[int, int, int]) -> bool:
-        r, g, b = rgb
-        max_c = max(r, g, b)
-        min_c = min(r, g, b)
-        # Require low saturation so colorful armor/cloaks/wings aren't flooded
-        if (max_c - min_c) > 28:
+    # Sample border pixels to estimate the dominant backdrop color accurately
+    border_samples: list[tuple[int, int, int]] = []
+    step_x = max(1, w // 32)
+    step_y = max(1, h // 32)
+    for x in range(0, w, step_x):
+        border_samples.append(pixels[x, 0][:3])
+        border_samples.append(pixels[x, h - 1][:3])
+    for y in range(0, h, step_y):
+        border_samples.append(pixels[0, y][:3])
+        border_samples.append(pixels[w - 1, y][:3])
+
+    bg_rgb = tuple(
+        sorted(s[i] for s in border_samples)[len(border_samples) // 2]
+        for i in range(3)
+    )
+    bg_is_neutral = (max(bg_rgb) - min(bg_rgb)) <= 36
+    tol_sq = tolerance * tolerance
+
+    def _color_dist_sq(rgb: tuple[int, int, int]) -> int:
+        dr = rgb[0] - bg_rgb[0]
+        dg = rgb[1] - bg_rgb[1]
+        db = rgb[2] - bg_rgb[2]
+        return dr * dr + dg * dg + db * db
+
+    def _is_bg_candidate(rgb: tuple[int, int, int], strict_scale: float = 1.0) -> bool:
+        if bg_is_neutral and (max(rgb) - min(rgb)) > 42:
             return False
-        return all(abs(rgb[i] - bg_rgb[i]) <= tolerance for i in range(3))
+        return _color_dist_sq(rgb) <= int(tol_sq * strict_scale)
 
+    # Pass 1: 8-directional flood fill from all image borders
     visited = [[False] * h for _ in range(w)]
     q: deque[tuple[int, int]] = deque()
     for x in range(w):
         for y in (0, h - 1):
-            if not visited[x][y] and _matches(pixels[x, y][:3]):
+            if not visited[x][y] and _is_bg_candidate(pixels[x, y][:3], 1.15):
                 visited[x][y] = True
                 q.append((x, y))
     for y in range(h):
         for x in (0, w - 1):
-            if not visited[x][y] and _matches(pixels[x, y][:3]):
+            if not visited[x][y] and _is_bg_candidate(pixels[x, y][:3], 1.15):
                 visited[x][y] = True
                 q.append((x, y))
+
     while q:
         cx, cy = q.popleft()
         pixels[cx, cy] = (0, 0, 0, 0)
-        for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
-            if 0 <= nx < w and 0 <= ny < h and not visited[nx][ny] and _matches(pixels[nx, ny][:3]):
-                visited[nx][ny] = True
-                q.append((nx, ny))
+        for nx in range(max(0, cx - 1), min(w, cx + 2)):
+            for ny in range(max(0, cy - 1), min(h, cy + 2)):
+                if not visited[nx][ny] and _is_bg_candidate(pixels[nx][ny][:3], 1.0):
+                    visited[nx][ny] = True
+                    q.append((nx, ny))
+
+    # Pass 2: Remove enclosed interior background pockets (between legs, under arms, inside bow/shield gaps)
+    if bg_is_neutral and sum(bg_rgb) >= 600:
+        for y in range(1, h - 1):
+            for x in range(1, w - 1):
+                r, g, b, a = pixels[x, y]
+                if a > 0 and (max(r, g, b) - min(r, g, b)) <= 24 and _color_dist_sq((r, g, b)) <= int(tol_sq * 0.55):
+                    pixels[x, y] = (0, 0, 0, 0)
+
+    # Pass 3: Feather edge pixels bordering transparency to eliminate white fringe halos
+    edge_updates: list[tuple[int, int, tuple[int, int, int, int]]] = []
+    feather_tol_sq = int(tol_sq * 1.85)
+    for y in range(1, h - 1):
+        for x in range(1, w - 1):
+            r, g, b, a = pixels[x, y]
+            if a == 0:
+                continue
+            transparent_neighbors = 0
+            for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                if pixels[nx, ny][3] == 0:
+                    transparent_neighbors += 1
+            if transparent_neighbors > 0:
+                dist_sq = _color_dist_sq((r, g, b))
+                if dist_sq <= feather_tol_sq:
+                    alpha_ratio = min(1.0, max(0.0, (dist_sq / max(1, feather_tol_sq)) ** 0.75))
+                    new_a = int(a * alpha_ratio)
+                    edge_updates.append((x, y, (r, g, b, new_a)))
+    for x, y, rgba in edge_updates:
+        pixels[x, y] = rgba
+
     out = io.BytesIO()
     img.save(out, format="PNG")
     return out.getvalue(), "image/png"
-
-
 def _extract_label(val: Any, fallback: str = "") -> str:
     if isinstance(val, dict):
         return str(val.get("name") or val.get("title") or fallback).strip()
@@ -238,9 +283,10 @@ def build_highland_realism_prompt(char_data: Dict[str, Any]) -> str:
     details_clause = f", {', '.join(visual_details)}" if visual_details else ""
 
     return (
-        f"Full-body character portrait of a {subject_clause}{details_clause}. "
-        f"Highland realism style, crisp visual detail matching character sheet features, "
-        f"plain light off-white background, no scenery, no text, no watermark."
+        f"Full-body Pathfinder 2e Remaster character illustration of a {subject_clause}{details_clause}, "
+        f"rendered in authentic Paizo Pathfinder ancestry character art style blended with grounded daytime highland realism. "
+        f"True-to-canon {ancestry or 'Pathfinder'} anatomy, silhouette, and proportions, tactile weathered leather, iron, cloth, and natural textures, "
+        f"crisp natural daylight, isolated cutout character on a pure solid #FFFFFF white background, no scenery, no ground shadow, no text, no watermark."
     )
 
 
@@ -427,13 +473,13 @@ def _distill_sheet_visual_prompt(char_data: Dict[str, Any], account_id: str, api
     distiller_model = (os.getenv("CLOUDFLARE_DISTILLER_MODEL") or "@cf/meta/llama-4-scout-17b-16e-instruct").strip()
     endpoint = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{distiller_model.lstrip('/')}"
     system_prompt = (
-        "You convert a tabletop RPG character sheet JSON into ONE detailed image-generation prompt (65-95 words) for high-detail painterly fantasy character concept art. "
+        "You convert a Pathfinder 2e Remaster character sheet JSON into ONE detailed image-generation prompt (65-95 words) blending authentic Paizo Pathfinder 2e ancestry character art with grounded highland realism. "
         "STRICT RULES: "
-        "1. Translate ancestry and heritage into realistic humanoid proportions with clear physical anatomy from ancestry_description and heritage_description (for example, plant-folk with bark-and-moss skin, humanoid facial structure, and leafy sprouts; or amphibian treefrog-folk with realistic limbs). Never output unexplained RPG proper nouns alone. "
-        "2. Include ONLY the exact weapons, armor, shield, and companion listed in the JSON, rendered with realistic proportions and proper grip. Do not add extra weapons. "
-        "3. Emphasize grounded materials: weathered leather, woven cloth, metal buckles, natural skin/bark textures, and realistic lighting. "
+        "1. Anchor the character's silhouette, proportions, and physical anatomy strictly to official Pathfinder 2e ancestry and heritage canon using ancestry_description and heritage_description (for example, Leshy as small living botanical plant-folk with bark/vine/leaf body and foliage head rather than a generic human; Goblin with wide head and large ears; Dwarf/Elf/Gnome/Kobold/etc. in authentic Pathfinder proportions). Never output unexplained RPG proper nouns alone. "
+        "2. Include ONLY the exact weapons, armor, shield, and companion/eidolon listed in the JSON, rendered with realistic proportions and proper grip. Do not invent extra weapons or animals. "
+        "3. Combine Pathfinder's iconic expressive character design with grounded daytime highland realism: crisp natural light, weathered leather, hand-forged steel, woven wool, and organic bark/skin textures. "
         "4. Strip all numbers, +1 runes, and game mechanics. "
-        "5. Output ONLY the prompt text, starting with 'Full-body painterly fantasy character concept art of' and ending with 'detailed highland realism illustration style, crisp anatomy, isolated on a pure solid #FFFFFF white background, no scenery, no shadow on ground, no text.'"
+        "5. Output ONLY the prompt text, starting with 'Full-body Pathfinder 2e character art illustration of' and ending with 'blended Paizo Pathfinder ancestry style and highland realism, crisp edge silhouette, isolated on a pure solid #FFFFFF white background, no scenery, no ground shadow, no text.'"
     )
     payload = json.dumps(
         {
