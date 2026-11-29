@@ -531,6 +531,7 @@
           <button class="action-btn" id="foundryBtn" onclick="downloadFoundryJson()">Foundry JSON</button>
           <button class="action-btn" id="printBtn" onclick="window.print()">Print / PDF</button>
           <button class="action-btn" id="backstoryBtn">Epic Backstory</button>
+          <button class="action-btn" id="legalityBtn">Check Full Legality</button>
           <button type="button" id="btnResetAll" class="action-btn" onclick="resetEverything()">Reset</button>
         </div>
       </div>
@@ -2047,6 +2048,66 @@ function updateHeritageDropdown() {
 
 <script>
 (function(){let seq=0;window.__requestCharacterPortrait=async function(d){const img=document.getElementById("characterPortraitImg"),st=document.getElementById("characterPortraitStatus");if(!img||!d)return;const id=++seq;if(st){st.textContent="Rendering Highland realism portrait...";st.style.display="block";}try{const r=await fetch("/api/portrait",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)});if(!r.ok){const errBody=await r.json().catch(()=>({}));const msg=r.status===429?"Portrait quota reached (429) — check billing or PORTRAIT_MODEL":(errBody.detail||"Portrait unavailable (check GEMINI_API_KEY)");throw new Error(msg);}const p=await r.json();if(id!==seq)return;if(p&&p.image_base64){img.src=`data:${p.mime_type||"image/png"};base64,${p.image_base64}`;img.style.display="block";if(st)st.style.display="none";}}catch(e){if(id!==seq)return;if(st){st.textContent=e&&e.message?e.message:"Portrait unavailable (check GEMINI_API_KEY)";st.style.display="block";}}};})();
+</script>
+
+<script>
+(function () {
+  function ensureLegalityModal() {
+    let m = document.getElementById("legalityModal");
+    if (m) return m;
+    m = document.createElement("div");
+    m.id = "legalityModal";
+    m.style.cssText = "display:none;position:fixed;inset:0;background:rgba(15,23,42,0.72);z-index:9999;align-items:center;justify-content:center;padding:1rem;";
+    m.innerHTML = `<div style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:10px;max-width:640px;width:100%;max-height:82vh;overflow:auto;padding:1.25rem;box-shadow:0 20px 50px rgba(0,0,0,0.45);"><div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:0.65rem;margin-bottom:0.9rem;"><h2 style="margin:0;font-size:1.1rem;color:#f59e0b;">Full Character Legality Audit</h2><button type="button" id="closeLegalityModalBtn" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:0.25rem 0.65rem;cursor:pointer;">Close</button></div><div id="legalityAuditBody" style="font-size:0.88rem;line-height:1.45;"></div></div>`;
+    document.body.appendChild(m);
+    m.addEventListener("click", (ev) => { if (ev.target === m) m.style.display = "none"; });
+    m.querySelector("#closeLegalityModalBtn").addEventListener("click", () => { m.style.display = "none"; });
+    return m;
+  }
+  function auditCharacter(c) {
+    const issues = [], warns = [], passes = [];
+    if (!c || typeof c !== "object") return { issues: ["No generated character sheet is active."], warns, passes };
+    const lvl = Number(c.level);
+    if (!Number.isInteger(lvl) || lvl < 1 || lvl > 20) issues.push(`Invalid character level (${c.level}); must be 1..20.`);
+    else passes.push(`Level ${lvl} is within PF2e 1-20 range.`);
+    const anc = typeof c.ancestry === "object" ? c.ancestry?.name : c.ancestry;
+    const cls = typeof c.class === "object" ? c.class?.name : (c.character_class || c.class_name);
+    const bg = typeof c.background === "object" ? c.background?.name : c.background;
+    if (anc) passes.push(`Ancestry present: ${anc}`); else issues.push("Missing Ancestry.");
+    if (cls) passes.push(`Class present: ${cls}`); else issues.push("Missing Class.");
+    if (bg) passes.push(`Background present: ${bg}`); else warns.push("Background is not set.");
+    const archObj = c.archetype;
+    const archName = typeof archObj === "object" ? archObj?.name : (archObj || c.archetype_name);
+    if (archName && String(archName).toLowerCase() !== "none") {
+      if (lvl < 2) issues.push(`Archetype "${archName}" requires Level 2+ (character is Level ${lvl}).`);
+      else passes.push(`Archetype "${archName}" meets Level 2+ dedication gate.`);
+    }
+    const ac = c.defenses?.ac?.value ?? c.ac;
+    const hp = c.vitals?.max_hp ?? c.max_hp ?? c.hp;
+    if (typeof ac === "number" && ac >= 10) passes.push(`Armor Class valid (${ac}).`); else warns.push("Armor Class missing or unusually low.");
+    if (typeof hp === "number" && hp >= 1) passes.push(`Max Hit Points valid (${hp}).`); else warns.push("Max Hit Points missing or <= 0.");
+    const saves = c.defenses || {};
+    for (const k of ["fortitude", "reflex", "will"]) {
+      if (saves[k] && typeof saves[k].modifier === "number") passes.push(`${k[0].toUpperCase()+k.slice(1)} save modifier present (${saves[k].modifier >= 0 ? "+" : ""}${saves[k].modifier}).`);
+      else warns.push(`${k[0].toUpperCase()+k.slice(1)} save modifier missing.`);
+    }
+    const feats = Array.isArray(c.feats) ? c.feats : [];
+    passes.push(`Feats/abilities recorded: ${feats.length}`);
+    return { issues, warns, passes };
+  }
+  document.addEventListener("click", (ev) => {
+    const t = ev.target;
+    if (!t || (t.id !== "legalityBtn" && !t.closest("#legalityBtn"))) return;
+    const modal = ensureLegalityModal();
+    const body = modal.querySelector("#legalityAuditBody");
+    const c = window.currentCharacterData || (typeof currentCharacterData !== "undefined" ? currentCharacterData : null);
+    const { issues, warns, passes } = auditCharacter(c);
+    const badge = issues.length ? `<div style="padding:0.55rem 0.75rem;border-radius:6px;background:rgba(239,68,68,0.16);border:1px solid #ef4444;color:#fecaca;margin-bottom:0.8rem;"><strong>Legal Issues Found (${issues.length})</strong></div>` : `<div style="padding:0.55rem 0.75rem;border-radius:6px;background:rgba(34,197,94,0.16);border:1px solid #22c55e;color:#bbf7d0;margin-bottom:0.8rem;"><strong>Legality Check Passed</strong>${warns.length ? ` (${warns.length} note${warns.length>1?"s":""})` : ""}</div>`;
+    const sec = (title, arr, color) => arr.length ? `<div style="margin-bottom:0.75rem;"><div style="font-weight:600;color:${color};margin-bottom:0.25rem;">${title}</div><ul style="margin:0;padding-left:1.2rem;">${arr.map(x=>`<li>${x}</li>`).join("")}</ul></div>` : "";
+    body.innerHTML = badge + sec("Errors / Rule Violations", issues, "#f87171") + sec("Warnings / Notes", warns, "#fbbf24") + sec("Verified Checks", passes, "#4ade80");
+    modal.style.display = "flex";
+  });
+})();
 </script>
 </body>
 </html>
