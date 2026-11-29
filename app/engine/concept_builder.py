@@ -1,5 +1,6 @@
 import os
 import re
+from app.engine.heritages import VERSATILE_HERITAGES
 import json
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
@@ -303,8 +304,6 @@ USER CONCEPT: "{concept_text}"
         llm_data = self._parse_with_gemini(text)
 
         spec = ConceptSpec(raw_text=text)
-        if not spec.heritage and "tiefling" in text_lower:
-            spec.heritage = "Tiefling"
         if not spec.archetype and "assassin" in text_lower:
             spec.archetype = "Assassin Dedication"
         spec.char_name = llm_data.get("char_name") or None
@@ -331,6 +330,19 @@ USER CONCEPT: "{concept_text}"
         spec.ancestry = self.ancestry_map.get(llm_anc) or self._match_longest_phrase(norm_text_for_anc, self.ancestry_map)
 
         spec.heritage = llm_data.get("heritage") or None
+        if not spec.heritage:
+            if re.search(r"\bhalf[- ]?elf\b", text_lower):
+                spec.heritage = "Aiuvarin"
+            elif re.search(r"\bhalf[- ]?orc\b", text_lower):
+                spec.heritage = "Dromaar"
+            elif re.search(r"\b(?:tiefling|aasimar)\b", text_lower):
+                spec.heritage = "Nephilim"
+            else:
+                for vh in VERSATILE_HERITAGES:
+                    vh_name = vh.get("name", "")
+                    if vh_name and re.search(rf"\b{re.escape(vh_name.lower())}\b", text_lower):
+                        spec.heritage = vh_name
+                        break
 
         llm_bg = (llm_data.get("background") or "").lower()
         spec.background = self.background_map.get(llm_bg) or self._match_longest_phrase(text_lower, self.background_map)

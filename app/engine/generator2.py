@@ -1935,13 +1935,17 @@ class PF2eGenerator:
 
         surki_heritages = {h["name"].lower(): h for h in ANCESTRY_HERITAGES.get("surki", [])}
         clean_her = str(heritage_name).strip() if heritage_name else ""
-        if clean_her and clean_her.lower() not in ("none", ""):
+        if clean_her and clean_her.lower() not in ("none", ""): 
             if clean_her.lower() in surki_heritages and anc["name"].lower() != "surki":
                 heritage_data = resolve_heritage(anc["name"])
             elif clean_her.lower() in surki_heritages:
                 heritage_data = dict(surki_heritages[clean_her.lower()])
             else:
-                heritage_data = {"name": clean_her, "description": ""}
+                resolved_her = resolve_heritage(anc["name"], clean_her)
+                if resolved_her and clean_her.lower() in resolved_her.get("name", "").lower():
+                    heritage_data = dict(resolved_her)
+                else:
+                    heritage_data = {"name": clean_her, "description": resolved_her.get("description", "")}
         else:
             heritage_data = resolve_heritage(anc["name"])
 
