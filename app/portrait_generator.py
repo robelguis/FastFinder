@@ -342,6 +342,48 @@ def _stable_character_seed(char_data: Dict[str, Any]) -> int:
     return int(digest[:8], 16)
 
 
+def _lookup_remaster_ancestry_and_heritage(ancestry_name: str, heritage_name: str) -> tuple[str, str]:
+    anc_desc = ""
+    her_desc = ""
+    anc_key = (ancestry_name or "").strip().lower()
+    her_key = (heritage_name or "").strip().lower()
+
+    try:
+        from app.engine.generator import load_data
+        for item in (load_data("ancestries.json") or []):
+            if not isinstance(item, dict):
+                continue
+            item_name = str(item.get("name") or "").strip().lower()
+            if anc_key and (item_name == anc_key or anc_key in item_name):
+                anc_desc = re.sub(r"<[^>]+>", " ", str(item.get("description") or "")).strip()
+                break
+    except Exception:
+        pass
+
+    try:
+        from app.engine.heritages import ANCESTRY_HERITAGES
+        candidates = []
+        if anc_key in ANCESTRY_HERITAGES:
+            candidates.extend(ANCESTRY_HERITAGES.get(anc_key) or [])
+        for k, h_list in ANCESTRY_HERITAGES.items():
+            if anc_key and (anc_key in k.lower() or k.lower() in anc_key):
+                candidates.extend(h_list or [])
+        if not candidates:
+            for h_list in ANCESTRY_HERITAGES.values():
+                candidates.extend(h_list or [])
+        for h in candidates:
+            if not isinstance(h, dict):
+                continue
+            h_name = str(h.get("name") or "").strip().lower()
+            if her_key and (h_name == her_key or her_key in h_name):
+                her_desc = re.sub(r"<[^>]+>", " ", str(h.get("description") or "")).strip()
+                break
+    except Exception:
+        pass
+
+    return anc_desc, her_desc
+
+
 def _build_closed_world_sheet_snapshot(d: Dict[str, Any]) -> Dict[str, Any]:
     eq = d.get("equipment") if isinstance(d.get("equipment"), dict) else {}
     strikes = []
@@ -356,11 +398,16 @@ def _build_closed_world_sheet_snapshot(d: Dict[str, Any]) -> Dict[str, Any]:
                 norm_w = _normalize_weapon_name(lbl)
                 if norm_w and not _is_unarmed_strike(norm_w) and norm_w not in strikes:
                     strikes.append(norm_w)
+    anc_name = _clean_label(d.get("ancestry"))
+    her_name = _clean_label(d.get("heritage"))
+    remaster_anc_desc, remaster_her_desc = _lookup_remaster_ancestry_and_heritage(anc_name, her_name)
+    raw_anc_desc = str(d.get("ancestry_description") or "").strip() or remaster_anc_desc
+    raw_her_desc = str(d.get("heritage_description") or "").strip() or remaster_her_desc
     return {
-        "ancestry": _clean_label(d.get("ancestry")),
-        "ancestry_description": re.sub(r"<[^>]+>", " ", str(d.get("ancestry_description") or "")).strip()[:700],
-        "heritage": _clean_label(d.get("heritage")),
-        "heritage_description": re.sub(r"<[^>]+>", " ", str(d.get("heritage_description") or "")).strip()[:400],
+        "ancestry": anc_name,
+        "ancestry_description": re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", raw_anc_desc)).strip()[:700],
+        "heritage": her_name,
+        "heritage_description": re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", raw_her_desc)).strip()[:400],
         "class": _clean_label(d.get("class") or d.get("character_class")),
         "archetype": _clean_label(d.get("archetype")),
         "armor": _clean_label(eq.get("armor") or d.get("armor")),
