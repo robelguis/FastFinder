@@ -272,10 +272,8 @@ def _fetch_fal_portrait(prompt: str, seed: int, fal_key: str, fal_model: str) ->
         {
             "prompt": prompt,
             "seed": int(seed) % 2147483647,
-            "image_size": {"width": 768, "height": 1024},
-            "guidance_scale": 3.5,
+            "image_size": "portrait_4_3",
             "num_images": 1,
-            "enable_prompt_expansion": False,
             "sync_mode": True,
             "output_format": "png",
         }
@@ -375,7 +373,7 @@ def generate_character_portrait(char_data: Dict[str, Any]) -> Dict[str, Any]:
     fal_model = (os.getenv("FAL_PORTRAIT_MODEL") or "fal-ai/flux-2/flash").strip() or "fal-ai/flux-2/flash"
     api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     model_name = (os.getenv("PORTRAIT_MODEL") or DEFAULT_PORTRAIT_MODEL).strip() or DEFAULT_PORTRAIT_MODEL
-    allow_fallback = (os.getenv("PORTRAIT_FALLBACK_POLLINATIONS") or "true").strip().lower() not in {"0", "false", "no"}
+    allow_fallback = (os.getenv("PORTRAIT_FALLBACK_POLLINATIONS") or ("false" if fal_key else "true")).strip().lower() not in {"0", "false", "no"}
 
     if fal_key:
         try:
