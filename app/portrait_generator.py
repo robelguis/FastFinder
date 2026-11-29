@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import io
+import json
 import os
 import re
 import urllib.parse
@@ -265,6 +266,51 @@ def _sanitize_fallback_prompt(prompt: str, max_len: int = 220) -> str:
     return cleaned or "fantasy adventurer portrait highland realism"
 
 
+def _fetch_fal_portrait(prompt: str, seed: int, fal_key: str, fal_model: str) -> tuple[bytes, str]:
+    endpoint = f"https://fal.run/{fal_model.lstrip('/')}"
+    payload = json.dumps(
+        {
+            "prompt": prompt,
+            "seed": int(seed) % 2147483647,
+            "image_size": {"width": 768, "height": 1024},
+            "guidance_scale": 3.5,
+            "num_images": 1,
+            "enable_prompt_expansion": False,
+            "sync_mode": True,
+            "output_format": "png",
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        endpoint,
+        data=payload,
+        headers={
+            "Authorization": f"Key {fal_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "FastFinder/1.0",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=45) as resp:
+        body = json.loads(resp.read().decode("utf-8"))
+
+    images = body.get("images") or []
+    if not images or not isinstance(images[0], dict) or not images[0].get("url"):
+        raise PortraitGenerationError("fal.ai returned no image output.", status_code=502)
+
+    img_url = str(images[0]["url"])
+    if img_url.startswith("data:"):
+        _, b64_part = img_url.split(",", 1)
+        raw = base64.b64decode(b64_part)
+    else:
+        img_req = urllib.request.Request(img_url, headers={"User-Agent": "FastFinder/1.0"})
+        with urllib.request.urlopen(img_req, timeout=30) as img_resp:
+            raw = img_resp.read()
+
+    if not raw:
+        raise PortraitGenerationError("fal.ai returned empty image bytes.", status_code=502)
+    return raw, fal_model
+
+
 def _fetch_pollinations_portrait(prompt: str, seed: int) -> bytes:
     short_prompt = _sanitize_fallback_prompt(prompt)
     encoded = urllib.parse.quote(short_prompt)
@@ -280,9 +326,32 @@ def _fetch_pollinations_portrait(prompt: str, seed: int) -> bytes:
 def generate_character_portrait(char_data: Dict[str, Any]) -> Dict[str, Any]:
     prompt = build_highland_realism_prompt(char_data or {})
     seed = _character_seed(char_data or {})
+    fal_key = (os.getenv("FAL_KEY") or "").strip()
+    fal_model = (os.getenv("FAL_PORTRAIT_MODEL") or "fal-ai/flux-2/flash").strip() or "fal-ai/flux-2/flash"
     api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     model_name = (os.getenv("PORTRAIT_MODEL") or DEFAULT_PORTRAIT_MODEL).strip() or DEFAULT_PORTRAIT_MODEL
     allow_fallback = (os.getenv("PORTRAIT_FALLBACK_POLLINATIONS") or "true").strip().lower() not in {"0", "false", "no"}
+
+    if fal_key:
+        try:
+            raw, used_model = _fetch_fal_portrait(prompt, seed, fal_key, fal_model)
+            cleaned, mime = _strip_outer_background(raw)
+            return {
+                "image_base64": base64.b64encode(cleaned).decode("ascii"),
+                "mime_type": mime,
+                "style": "Highland realism",
+                "model": used_model,
+            }
+        except urllib.error.HTTPError as exc:
+            err_detail = exc.read().decode("utf-8", errors="ignore")[:300]
+            if not allow_fallback:
+                raise PortraitGenerationError(
+                    f"fal.ai portrait request failed ({exc.code}): {err_detail or exc.reason}",
+                    status_code=exc.code if exc.code in (401, 402, 403, 429) else 502,
+                ) from exc
+        except Exception as exc:
+            if not allow_fallback:
+                raise PortraitGenerationError(f"fal.ai portrait generation failed: {exc}", status_code=502) from exc
 
     if api_key:
         try:
@@ -326,4 +395,4 @@ def generate_character_portrait(char_data: Dict[str, Any]) -> Dict[str, Any]:
         except Exception as exc:
             raise PortraitGenerationError(f"Portrait generation failed: {exc}", status_code=502) from exc
 
-    raise PortraitGenerationError("Missing GEMINI_API_KEY or GOOGLE_API_KEY.", status_code=503)
+    raise PortraitGenerationError("Missing FAL_KEY (or GEMINI_API_KEY / GOOGLE_API_KEY).", status_code=503)
