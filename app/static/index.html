@@ -2058,43 +2058,157 @@ function updateHeritageDropdown() {
     m = document.createElement("div");
     m.id = "legalityModal";
     m.style.cssText = "display:none;position:fixed;inset:0;background:rgba(15,23,42,0.72);z-index:9999;align-items:center;justify-content:center;padding:1rem;";
-    m.innerHTML = `<div style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:10px;max-width:640px;width:100%;max-height:82vh;overflow:auto;padding:1.25rem;box-shadow:0 20px 50px rgba(0,0,0,0.45);"><div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:0.65rem;margin-bottom:0.9rem;"><h2 style="margin:0;font-size:1.1rem;color:#f59e0b;">Full Character Legality Audit</h2><button type="button" id="closeLegalityModalBtn" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:0.25rem 0.65rem;cursor:pointer;">Close</button></div><div id="legalityAuditBody" style="font-size:0.88rem;line-height:1.45;"></div></div>`;
+    m.innerHTML = `<div style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:10px;max-width:680px;width:100%;max-height:84vh;overflow:auto;padding:1.25rem;box-shadow:0 20px 50px rgba(0,0,0,0.45);"><div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:0.65rem;margin-bottom:0.9rem;"><h2 style="margin:0;font-size:1.1rem;color:#f59e0b;">Full PF2e Remaster Legality Audit</h2><button type="button" id="closeLegalityModalBtn" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:0.25rem 0.65rem;cursor:pointer;">Close</button></div><div id="legalityAuditBody" style="font-size:0.88rem;line-height:1.45;"></div></div>`;
     document.body.appendChild(m);
     m.addEventListener("click", (ev) => { if (ev.target === m) m.style.display = "none"; });
     m.querySelector("#closeLegalityModalBtn").addEventListener("click", () => { m.style.display = "none"; });
     return m;
   }
+  function rankMinLevel(rankVal, rankLetter) {
+    const r = Number(rankVal);
+    const letStr = String(rankLetter || "").toUpperCase();
+    if (r >= 8 || letStr === "L") return 15;
+    if (r >= 6 || letStr === "M") return 7;
+    if (r >= 4 || letStr === "E") return 3;
+    if (r >= 2 || letStr === "T") return 1;
+    return 1;
+  }
+  function rankMinLevel(rankVal, rankLetter) {
+    const r = Number(rankVal);
+    const letStr = String(rankLetter || "").toUpperCase();
+    if (r >= 8 || letStr === "L") return 15;
+    if (r >= 6 || letStr === "M") return 7;
+    if (r >= 4 || letStr === "E") return 3;
+    return 1;
+  }
+
   function auditCharacter(c) {
-    const issues = [], warns = [], passes = [];
-    if (!c || typeof c !== "object") return { issues: ["No generated character sheet is active."], warns, passes };
+    const issues = [];
+    const warns = [];
+    const passes = [];
+
+    if (!c || typeof c !== "object") {
+      return { issues: ["No generated character sheet is active."], warns, passes };
+    }
+
     const lvl = Number(c.level);
-    if (!Number.isInteger(lvl) || lvl < 1 || lvl > 20) issues.push(`Invalid character level (${c.level}); must be 1..20.`);
-    else passes.push(`Level ${lvl} is within PF2e 1-20 range.`);
+    if (!Number.isInteger(lvl) || lvl < 1 || lvl > 20) {
+      issues.push(`Invalid character level (${c.level}); must be 1..20.`);
+    } else {
+      passes.push(`Level ${lvl} is within PF2e Remaster 1-20 bounds.`);
+    }
+
     const anc = typeof c.ancestry === "object" ? c.ancestry?.name : c.ancestry;
-    const cls = typeof c.class === "object" ? c.class?.name : (c.character_class || c.class_name);
+    const her = typeof c.heritage === "object" ? c.heritage?.name : c.heritage;
+    const cls = typeof c.character_class === "object"
+      ? c.character_class?.name
+      : (c.character_class || c.class);
     const bg = typeof c.background === "object" ? c.background?.name : c.background;
-    if (anc) passes.push(`Ancestry present: ${anc}`); else issues.push("Missing Ancestry.");
-    if (cls) passes.push(`Class present: ${cls}`); else issues.push("Missing Class.");
-    if (bg) passes.push(`Background present: ${bg}`); else warns.push("Background is not set.");
+
+    if (anc) {
+      passes.push(`Ancestry: ${anc}${her ? ` (${her})` : ""}`);
+    } else {
+      issues.push("Missing Ancestry.");
+    }
+
+    if (cls) {
+      passes.push(`Class: ${cls}${c.subclass ? ` (${c.subclass})` : ""}`);
+    } else {
+      issues.push("Missing Class.");
+    }
+
+    if (bg) {
+      passes.push(`Background: ${bg}`);
+    } else {
+      warns.push("Background is not set.");
+    }
+
     const archObj = c.archetype;
     const archName = typeof archObj === "object" ? archObj?.name : (archObj || c.archetype_name);
     if (archName && String(archName).toLowerCase() !== "none") {
-      if (lvl < 2) issues.push(`Archetype "${archName}" requires Level 2+ (character is Level ${lvl}).`);
-      else passes.push(`Archetype "${archName}" meets Level 2+ dedication gate.`);
+      if (lvl < 2) {
+        issues.push(`Archetype "${archName}" requires Level 2+ (character is Level ${lvl}).`);
+      } else {
+        passes.push(`Archetype "${archName}" meets Level 2+ dedication gate.`);
+      }
     }
-    const ac = c.defenses?.ac?.value ?? c.ac;
-    const hp = c.vitals?.max_hp ?? c.max_hp ?? c.hp;
-    if (typeof ac === "number" && ac >= 10) passes.push(`Armor Class valid (${ac}).`); else warns.push("Armor Class missing or unusually low.");
-    if (typeof hp === "number" && hp >= 1) passes.push(`Max Hit Points valid (${hp}).`); else warns.push("Max Hit Points missing or <= 0.");
-    const saves = c.defenses || {};
+
+    const def = c.defenses && typeof c.defenses === "object" ? c.defenses : {};
+    const ac = typeof def.ac === "number" ? def.ac : (def.ac?.value ?? c.ac);
+    const hp = typeof def.hp === "number" ? def.hp : (c.vitals?.max_hp ?? c.max_hp ?? c.hp);
+
+    if (typeof ac === "number" && ac >= 10) {
+      passes.push(`Armor Class: ${ac}`);
+    } else {
+      issues.push("Armor Class missing or below 10.");
+    }
+
+    if (typeof hp === "number" && hp >= 1) {
+      passes.push(`Max Hit Points: ${hp}`);
+    } else {
+      issues.push("Max Hit Points missing or <= 0.");
+    }
+
     for (const k of ["fortitude", "reflex", "will"]) {
-      if (saves[k] && typeof saves[k].modifier === "number") passes.push(`${k[0].toUpperCase()+k.slice(1)} save modifier present (${saves[k].modifier >= 0 ? "+" : ""}${saves[k].modifier}).`);
-      else warns.push(`${k[0].toUpperCase()+k.slice(1)} save modifier missing.`);
+      const sv = def[k];
+      if (sv && typeof sv.modifier === "number") {
+        const reqLvl = rankMinLevel(sv.rank, sv.rank_letter);
+        if (Number.isInteger(lvl) && lvl < reqLvl) {
+          issues.push(`${k[0].toUpperCase() + k.slice(1)} rank (${sv.rank_letter || sv.rank}) requires Level ${reqLvl}+.`);
+        } else {
+          passes.push(`${k[0].toUpperCase() + k.slice(1)} save: ${sv.modifier >= 0 ? "+" : ""}${sv.modifier} (${sv.rank_letter || sv.rank || "U"})`);
+        }
+      } else {
+        warns.push(`${k[0].toUpperCase() + k.slice(1)} save modifier missing.`);
+      }
     }
+
+    if (c.perception && typeof c.perception.modifier === "number") {
+      passes.push(`Perception: ${c.perception.modifier >= 0 ? "+" : ""}${c.perception.modifier} (${c.perception.rank_letter || c.perception.rank || "U"})`);
+    }
+
+    const attrs = c.attributes && typeof c.attributes === "object" ? c.attributes : {};
+    const attrKeys = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"];
+    const presentAttrs = attrKeys.filter((a) => typeof attrs[a] === "number");
+    if (presentAttrs.length === 6) {
+      const bad = attrKeys.filter((a) => attrs[a] < -5 || attrs[a] > 10);
+      if (bad.length) {
+        issues.push(`Out-of-bounds ability modifiers on: ${bad.join(", ")}.`);
+      } else {
+        passes.push(`All 6 ability modifiers present (${attrKeys.map((a) => `${a.slice(0, 3).toUpperCase()} ${attrs[a] >= 0 ? "+" : ""}${attrs[a]}`).join(", ")}).`);
+      }
+    } else {
+      warns.push(`Incomplete ability modifiers (${presentAttrs.length}/6 present).`);
+    }
+
+    const skills = Array.isArray(c.all_skills) ? c.all_skills : [];
+    let trained = 0;
+    for (const sk of skills) {
+      if (!sk || typeof sk !== "object") continue;
+      const rk = Number(sk.rank || 0);
+      if (rk >= 2 || ["T", "E", "M", "L"].includes(String(sk.rank_letter || "").toUpperCase())) {
+        trained += 1;
+      }
+      const reqLvl = rankMinLevel(rk, sk.rank_letter);
+      if (Number.isInteger(lvl) && lvl < reqLvl) {
+        issues.push(`Skill "${sk.name}" rank (${sk.rank_letter || rk}) requires Level ${reqLvl}+.`);
+      }
+    }
+    passes.push(`Skills audited: ${skills.length} total (${trained} trained or higher)`);
+
     const feats = Array.isArray(c.feats) ? c.feats : [];
-    passes.push(`Feats/abilities recorded: ${feats.length}`);
+    passes.push(`Feats & special abilities: ${feats.length}`);
+
+    const eq = c.equipment && typeof c.equipment === "object" ? c.equipment : {};
+    const strikes = Array.isArray(eq.strikes) ? eq.strikes.length : 0;
+    const weapons = Array.isArray(eq.weapons) ? eq.weapons.length : 0;
+    const gear = Array.isArray(eq.gear) ? eq.gear.length : 0;
+    const cons = Array.isArray(eq.consumables) ? eq.consumables.length : 0;
+    passes.push(`Equipment & strikes: ${strikes} strikes, ${weapons} weapons, ${gear} gear, ${cons} consumables`);
+
     return { issues, warns, passes };
   }
+
   document.addEventListener("click", (ev) => {
     const t = ev.target;
     if (!t || (t.id !== "legalityBtn" && !t.closest("#legalityBtn"))) return;
