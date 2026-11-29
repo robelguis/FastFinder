@@ -266,9 +266,26 @@ ANCESTRY_HERITAGES: Dict[str, List[Dict[str, str]]] = {
     ]
 }
 
+
+VERSATILE_HERITAGES: List[Dict[str, str]] = [
+    {"name": "Aiuvarin", "description": "One of your parents was an elf or you carry elven heritage; you gain low-light vision and the elf trait, qualifying for elf feats."},
+    {"name": "Dromaar", "description": "One of your parents was an orc or you carry orcish heritage; you gain low-light vision and the orc trait, qualifying for orc feats."},
+    {"name": "Changeling", "description": "You are the offspring of a hag and a humanoid; you gain low-light vision, the changeling trait, and a claw unarmed attack (1d4 slashing, agile, finesse, unarmed)."},
+    {"name": "Nephilim", "description": "You descend from celestial or fiendish planar beings; you gain low-light vision, the nephilim trait, and access to nephilim feats."},
+    {"name": "Dragonblood", "description": "Draconic magic flows in your bloodline; you gain low-light vision, the dragonblood trait, and a draconic unarmed attack or resistance tied to your scale lineage."},
+    {"name": "Beastkin", "description": "You carry the spirit or physical traits of an animal; you gain low-light vision, the beastkin trait, and a hybrid animal form or unarmed attack."},
+    {"name": "Undine", "description": "Your lineage is touched by the elemental plane of water; you gain low-light vision, the undine trait, and aquatic affinity."},
+    {"name": "Sylph", "description": "Your lineage is touched by the elemental plane of air; you gain low-light vision, the sylph trait, and airy agility."},
+    {"name": "Ifrit", "description": "Your lineage is touched by the elemental plane of fire; you gain low-light vision, the ifrit trait, and flame-touched resilience."},
+    {"name": "Oread", "description": "Your lineage is touched by the elemental plane of earth; you gain low-light vision, the oread trait, and earthen stability."},
+    {"name": "Suli", "description": "You carry genie-kin elemental versatility across multiple elements; you gain low-light vision, the suli trait, and elemental strike versatility."},
+    {"name": "Talos", "description": "You bear storm and thunder elemental heritage; you gain low-light vision, the talos trait, and storm-forged resilience."},
+    {"name": "Ardande", "description": "You carry deep wood-elemental heritage; you gain low-light vision, the ardande trait, and verdant resilience."},
+]
+
 def resolve_heritage(ancestry_name: str, requested_heritage: Optional[str] = None) -> Dict[str, str]:
     anc_key = ancestry_name.lower().replace("sukri", "surki").strip()
-    
+
     if "awakened animal" in anc_key:
         candidates = list(AWAKENED_ANIMAL_SPECIES)
         if requested_heritage:
@@ -290,18 +307,21 @@ def resolve_heritage(ancestry_name: str, requested_heritage: Optional[str] = Non
             "name": f"{spec['species']} ({spec['heritage']})",
             "description": f"Awakened {spec['species']} ({spec['size']}). Natural Attack: {spec['unarmed']}."
         }
-        
+
     pool = ANCESTRY_HERITAGES.get(anc_key, [])
-    
+
     if requested_heritage:
         clean_req = requested_heritage.lower().strip()
         for h in pool:
             if clean_req in h["name"].lower():
-                return h
-                
+                return dict(h)
+        for vh in VERSATILE_HERITAGES:
+            if clean_req == vh["name"].lower() or clean_req in vh["name"].lower():
+                return dict(vh)
+
     if pool:
-        return random.choice(pool)
-        
+        return dict(random.choice(pool))
+
     return {
         "name": f"Standard {ancestry_name} Lineage",
         "description": f"An official heritage reflecting the standard background traits of the {ancestry_name} ancestry."
