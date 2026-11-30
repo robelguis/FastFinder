@@ -564,7 +564,7 @@ USER CONCEPT: "{concept_text}"
                 reqs.append(LevelRequirement("Secondary pet/familiar (Familiar Master Dedication)", 2))
             elif cls_l in NATIVE_COMPANION_CLASSES and not any(a in arch_l for a in COMPANION_ARCHETYPES):
                 reqs.append(LevelRequirement(f"Native {spec.character_class} {spec.companion_kind or 'companion'}", 1))
-            else:
+            elif not spec.archetype:
                 reqs.append(LevelRequirement(f"Archetype {spec.companion_kind or 'companion'} dedication", 2))
 
             if "mature" in spec.raw_text.lower():
