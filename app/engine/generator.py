@@ -1991,10 +1991,33 @@ class PF2eGenerator:
                 else "None"
             )
 
+            if lvl <= 2:
+                tier_guidance = (
+                    f"This character is Level {lvl} (a novice/fresh adventurer). Keep the stakes grounded, personal, and early-career: "
+                    "focus on their roots, training/background, first major turning point, and initial step into adventuring—NOT decades of "
+                    "world-shaking exploits, mastery, or high-level feats. Do not invent higher-level feats or magical runes not listed below."
+                )
+            elif lvl <= 6:
+                tier_guidance = (
+                    f"This character is Level {lvl} (an emerging adventurer). Keep the tone focused on early regional jobs, hard-won lessons, "
+                    "and growing competence rather than legend-tier deeds."
+                )
+            elif lvl <= 12:
+                tier_guidance = (
+                    f"This character is Level {lvl} (a seasoned adventurer). Reflect established regional experience, tested resolve, "
+                    "and real scars/triumphs without overstating mythic godlike scale."
+                )
+            else:
+                tier_guidance = (
+                    f"This character is Level {lvl} (a high-level/paragon hero). Match the grand, high-stakes scope of their experience "
+                    "while staying grounded in the actual sheet details below."
+                )
+
             prompt = f"""
             You are a master fantasy novelist and Pathfinder 2e lore master. Write a deeply immersive, rich, 
             and evocative three-chapter backstory for the following character sheet. Avoid formulaic templates, 
             cliché boilerplate openings, or robotic summaries. Weave their mechanical traits organically into the narrative.
+            LEVEL & SCOPE RULE: {tier_guidance}
 
             CHARACTER DATA:
 - Name: {name}
