@@ -270,9 +270,14 @@ Return ONLY valid JSON with these exact keys (use null or [] if not mentioned):
   "requested_feats": [string],
   "requested_spells": [string],
   "requested_skills": {{"skill_name": "T|E|M|L"}},
+  "requested_weapons": [string],
   "wants_companion": boolean,
   "companion_kind": "animal|familiar|eidolon|construct|undead|plant|null"
 }}
+
+Guidance:
+- Map descriptive weapons to canonical PF2e weapons where clear (e.g., "giant hammer" or "great hammer" -> "Maul", "warhammer" -> "Warhammer", "light hammer" -> "Light Hammer", "greatsword" -> "Greatsword").
+- Distinguish explicit familiars ("familiar") from ordinary animal pets/companions ("pet badger", "pet wolf" -> companion_kind "animal" unless "familiar" is stated).
 
 USER CONCEPT: "{concept_text}"
 """
@@ -447,7 +452,7 @@ USER CONCEPT: "{concept_text}"
                 if not spec.archetype:
                     spec.archetype = "Familiar Master"
             elif not spec.archetype and spec.companion_kind != "eidolon" and cls_l not in NATIVE_COMPANION_CLASSES:
-                if spec.companion_kind == "familiar" or has_pet_term:
+                if spec.companion_kind == "familiar" or re.search(r"\bfamiliar\b", text_lower):
                     spec.archetype = "Familiar Master"
                 elif spec.companion_kind == "construct":
                     spec.archetype = "Clockwork Reanimator"
@@ -512,15 +517,26 @@ USER CONCEPT: "{concept_text}"
                 break
 
         req_weapons: List[str] = []
-        for kw, wname in _WEAPON_INTENT_KEYWORDS:
-            if wname in req_weapons:
-                continue
-            if kw in ("sword", "bow", "axe") and any(
-                w in req_weapons for w in ("Greatsword", "Bastard Sword", "Shortsword", "Longsword", "Longbow", "Shortbow", "Greataxe", "Battleaxe")
-            ):
-                continue
-            if re.search(r"\b" + re.escape(kw) + r"\b", text_lower):
-                req_weapons.append(wname)
+        llm_weapons = llm_data.get("requested_weapons")
+        if isinstance(llm_weapons, list):
+            for lw in llm_weapons:
+                w_clean = str(lw or "").strip()
+                if w_clean:
+                    mapped = self._match_longest_phrase(w_clean.lower(), dict(_WEAPON_INTENT_KEYWORDS)) or w_clean.title()
+                    if mapped not in req_weapons:
+                        req_weapons.append(mapped)
+        if not req_weapons:
+            if re.search(r"\b(?:giant|great|huge|massive)\s+hammer\b", text_lower):
+                req_weapons.append("Maul")
+            for kw, wname in _WEAPON_INTENT_KEYWORDS:
+                if wname in req_weapons:
+                    continue
+                if kw in ("sword", "bow", "axe") and any(
+                    w in req_weapons for w in ("Greatsword", "Bastard Sword", "Shortsword", "Longsword", "Longbow", "Shortbow", "Greataxe", "Battleaxe")
+                ):
+                    continue
+                if re.search(r"\b" + re.escape(kw) + r"\b", text_lower):
+                    req_weapons.append(wname)
         spec.requested_weapons = req_weapons
 
         spec.strict_only_weapon = bool(re.search(
