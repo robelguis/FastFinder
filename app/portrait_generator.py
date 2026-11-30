@@ -38,6 +38,21 @@ def _is_quota_error(exc: Exception) -> bool:
     )
 
 
+MAX_PORTRAIT_WIDTH = 768
+MAX_PORTRAIT_HEIGHT = 1024
+
+
+def _clamp_portrait_dimensions(img: "Image.Image") -> "Image.Image":
+    if Image is None or img is None:
+        return img
+    w, h = img.size
+    if w > MAX_PORTRAIT_WIDTH or h > MAX_PORTRAIT_HEIGHT:
+        resample = getattr(getattr(Image, "Resampling", Image), "LANCZOS", Image.BICUBIC)
+        img = img.copy()
+        img.thumbnail((MAX_PORTRAIT_WIDTH, MAX_PORTRAIT_HEIGHT), resample)
+    return img
+
+
 def _strip_outer_background(raw_bytes: bytes, tolerance: int = 34) -> tuple[bytes, str]:
     """Removes solid/studio backgrounds (including interior pockets between limbs/weapons) with soft alpha edges."""
     if Image is None:
@@ -132,6 +147,7 @@ def _strip_outer_background(raw_bytes: bytes, tolerance: int = 34) -> tuple[byte
     for x, y, rgba in edge_updates:
         pixels[x, y] = rgba
 
+    img = _clamp_portrait_dimensions(img)
     out = io.BytesIO()
     img.save(out, format="PNG")
     return out.getvalue(), "image/png"
