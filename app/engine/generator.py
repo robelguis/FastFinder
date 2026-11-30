@@ -554,6 +554,7 @@ def sync_feat_partners(
             _append_unique(resolve_undead_companion(level=level))
 
     # 2. Construct Companion / Clockwork Reanimator / Inventor Dedication
+    has_clockwork_reanimator = "clockwork reanimator" in arch_str
     if (
         any(k in arch_str for k in ("clockwork reanimator", "inventor"))
         or any(k in all_feat_str for k in ("construct companion", "prototype companion"))
@@ -578,7 +579,8 @@ def sync_feat_partners(
     )
     has_animal_arch = level >= 2 and any(ar in arch_str for ar in animal_arch_triggers)
 
-    if (not is_kineticist or is_druid_animal_order or has_animal_arch) and (
+    has_construct_partner = any("construct" in (p.creature_type or "").lower() for p in partners)
+    if (not is_kineticist or is_druid_animal_order or has_animal_arch) and not has_construct_partner and (
         any(tr in all_feat_str for tr in animal_triggers)
         or any(st in all_feat_str for st in steed_triggers)
         or cls_lower == "ranger"

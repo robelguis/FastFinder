@@ -750,9 +750,14 @@ def resolve_character_skills(
                 found_lores.append(ded_match[0])
             for raw_lore in found_lores:
                 clean_lore = re.sub(r"\s+", " ", raw_lore.strip())
-                if len(clean_lore.split()) > 5 or any(
-                    bad in clean_lore.lower()
-                    for bad in ["another", "associated", "appropriate", "choice", "additional", "skill increase", "apply", "chosen", "subcategory"]
+                if (
+                    len(clean_lore.split()) > 5
+                    or clean_lore.lower() in {"special lore", "lore"}
+                    or clean_lore.lower().startswith(("expert proficiency", "master proficiency", "legendary proficiency", "trained proficiency", "proficiency in "))
+                    or any(
+                        bad in clean_lore.lower()
+                        for bad in ["another", "associated", "appropriate", "choice", "additional", "skill increase", "apply", "chosen", "subcategory", "proficiency"]
+                    )
                 ):
                     continue
                 if clean_lore.lower().startswith("in "):
@@ -859,4 +864,19 @@ def resolve_character_skills(
                         )
                     break
 
+    deduped_skills = []
+    seen_skill_idx = {}
+    for sk in result_skills:
+        sk_name = (sk.name or "").strip()
+        if not sk_name or sk_name.lower() == "special lore":
+            continue
+        key = sk_name.lower()
+        if key not in seen_skill_idx:
+            seen_skill_idx[key] = len(deduped_skills)
+            deduped_skills.append(sk)
+        else:
+            prev_idx = seen_skill_idx[key]
+            if getattr(sk, "rank", 0) > getattr(deduped_skills[prev_idx], "rank", 0):
+                deduped_skills[prev_idx] = sk
+    result_skills = deduped_skills
     return result_skills
