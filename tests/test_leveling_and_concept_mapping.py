@@ -119,3 +119,53 @@ def test_concept_to_sheet_familiar_concept_has_familiar(gen: PF2eGenerator, monk
     )
     assert payload.get("character_class", "").lower() == "witch"
     assert payload.get("familiar") is not None or payload.get("companion") is not None
+
+
+def test_concept_to_sheet_weapon_and_armor_mapping(gen: PF2eGenerator, monkeypatch):
+    builder = ConceptToSheetBuilder(gen)
+    monkeypatch.setattr(builder, "_parse_with_gemini", lambda _text: {})
+
+    payload = builder.build_lowest_level_sheet(
+        "A heavy armored champion with a greataxe and full plate"
+    )
+    assert payload.get("character_class", "").lower() == "champion"
+    armor_text = str(payload.get("equipment", {}).get("armor") or "").lower()
+    gear_blob = " ".join(
+        [
+            armor_text,
+            *[str(g) for g in (payload.get("equipment", {}).get("gear") or [])],
+            *[str(s.get("name", "")) for s in (payload.get("equipment", {}).get("strikes") or [])],
+        ]
+    ).lower()
+    assert "greataxe" in gear_blob or "axe" in gear_blob or "plate" in gear_blob
+
+
+def _all_sheet_partners(payload: dict) -> list[dict]:
+    partners = []
+    if isinstance(payload.get("companion"), dict):
+        partners.append(payload["companion"])
+    partners.extend(p for p in (payload.get("additional_partners") or []) if isinstance(p, dict))
+    return partners
+
+
+def test_concept_to_sheet_eidolon_and_construct_concepts(gen: PF2eGenerator, monkeypatch):
+    builder = ConceptToSheetBuilder(gen)
+    monkeypatch.setattr(builder, "_parse_with_gemini", lambda _text: {})
+
+    eidolon_payload = builder.build_lowest_level_sheet(
+        "A summoner bound to a fey eidolon"
+    )
+    assert eidolon_payload.get("character_class", "").lower() == "summoner"
+    eidolon_partners = _all_sheet_partners(eidolon_payload)
+    assert any("eidolon" in (p.get("creature_type") or "").lower() for p in eidolon_partners), (
+        f"Expected an eidolon in companion/additional_partners, got: {eidolon_partners}"
+    )
+
+    construct_payload = builder.build_lowest_level_sheet(
+        "An inventor with a clockwork construct companion"
+    )
+    assert construct_payload.get("character_class", "").lower() == "inventor"
+    construct_partners = _all_sheet_partners(construct_payload)
+    assert any("construct" in (p.get("creature_type") or "").lower() for p in construct_partners), (
+        f"Expected a construct in companion/additional_partners, got: {construct_partners}"
+    )
