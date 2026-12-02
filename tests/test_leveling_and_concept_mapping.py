@@ -242,3 +242,46 @@ def test_versatile_heritage_traits_and_senses(gen: PF2eGenerator):
         senses = set(sheet.get("senses") or [])
         assert expected_trait in traits, f"{heritage} missing trait {expected_trait}: {traits}"
         assert senses & valid_senses, f"{heritage} missing expected vision sense: {senses}"
+
+
+def test_foundry_export_prepared_spontaneous_and_focus_spells(gen: PF2eGenerator):
+    from app.engine.foundry import export_to_foundry_actor
+
+    prepared_sheet = gen.generate(ancestry_name="Human", class_name="Wizard", level=9)
+    prepared_actor = export_to_foundry_actor(prepared_sheet)
+    prep_entries = [
+        it for it in prepared_actor["items"]
+        if it["type"] == "spellcastingEntry" and it["system"]["prepared"]["value"] == "prepared"
+    ]
+    assert len(prep_entries) == 1
+    prep_entry_id = prep_entries[0]["_id"]
+    linked_spells = [
+        it for it in prepared_actor["items"]
+        if it["type"] == "spell" and it["system"].get("location", {}).get("value") == prep_entry_id
+    ]
+    assert linked_spells, "Expected linked spells for high-level Wizard"
+    assert max(it["system"]["level"]["value"] for it in linked_spells) >= 4
+
+    spont_sheet = gen.generate(ancestry_name="Elf", class_name="Sorcerer", level=5)
+    spont_actor = export_to_foundry_actor(spont_sheet)
+    spont_entries = [
+        it for it in spont_actor["items"]
+        if it["type"] == "spellcastingEntry" and it["system"]["prepared"]["value"] == "spontaneous"
+    ]
+    assert len(spont_entries) == 1
+
+    focus_sheet = gen.generate(ancestry_name="Human", class_name="Champion", level=3)
+    focus_actor = export_to_foundry_actor(focus_sheet)
+    if focus_sheet.focus_spells and focus_sheet.focus_spells.spells:
+        focus_entries = [
+            it for it in focus_actor["items"]
+            if it["type"] == "spellcastingEntry" and it["system"]["prepared"]["value"] == "focus"
+        ]
+        assert len(focus_entries) == 1
+        focus_entry_id = focus_entries[0]["_id"]
+        focus_items = [
+            it for it in focus_actor["items"]
+            if it["type"] == "spell" and it["system"].get("category", {}).get("value") == "focus"
+        ]
+        assert focus_items
+        assert all(it["system"].get("location", {}).get("value") == focus_entry_id for it in focus_items)

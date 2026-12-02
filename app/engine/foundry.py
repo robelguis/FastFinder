@@ -106,30 +106,46 @@ def export_to_foundry_actor(sheet_or_dict: Union[CharacterSheet, Dict[str, Any]]
             },
         })
 
-    # 6. Spellcasting Entry + Linked Standard Spells (Foundry PF2e v6+ schema)
+    # 6. Spellcasting Entry + Linked Standard Spells (Ranks 0-10, Foundry PF2e v6+ schema)
     if sheet.spellcasting:
         sc_entry_id = uuid.uuid4().hex[:16]
         tradition = (sheet.spellcasting.tradition or "arcane").lower()
+        is_spontaneous = (
+            "spontaneous" in str(getattr(sheet.spellcasting, "casting_type", "") or "").lower()
+            or (sheet.character_class or "").lower() in {"bard", "oracle", "psychic", "sorcerer", "summoner"}
+        )
+        slots_payload: Dict[str, Any] = {}
+        for sl in (getattr(sheet.spellcasting, "slots", None) or []):
+            rank_num = int(getattr(sl, "rank", 0) or 0)
+            max_sl = int(getattr(sl, "max_slots", 0) or 0)
+            used_sl = int(getattr(sl, "used_slots", 0) or 0)
+            slots_payload[f"slot{rank_num}"] = {
+                "max": max_sl,
+                "value": max(0, max_sl - used_sl),
+            }
+
+        entry_system: Dict[str, Any] = {
+            "tradition": {"value": tradition},
+            "prepared": {"value": "spontaneous" if is_spontaneous else "prepared"},
+            "spelldc": {
+                "value": sheet.spellcasting.spell_attack,
+                "dc": sheet.spellcasting.spell_dc,
+            },
+        }
+        if slots_payload:
+            entry_system["slots"] = slots_payload
+
         items.append({
             "_id": sc_entry_id,
             "name": f"{tradition.title()} Spellcasting",
             "type": "spellcastingEntry",
-            "system": {
-                "tradition": {"value": tradition},
-                "prepared": {"value": "spontaneous" if ("spontaneous" in str(getattr(sheet.spellcasting, "casting_type", "") or "").lower() or (sheet.character_class or "").lower() in {"bard", "oracle", "psychic", "sorcerer", "summoner"}) else "prepared"},
-                "spelldc": {
-                    "value": sheet.spellcasting.spell_attack,
-                    "dc": sheet.spellcasting.spell_dc,
-                },
-            },
+            "system": entry_system,
         })
 
-        all_spells = (
-            list(sheet.spellcasting.cantrips or [])
-            + list(sheet.spellcasting.rank_1_spells or [])
-            + list(sheet.spellcasting.rank_2_spells or [])
-            + list(sheet.spellcasting.rank_3_spells or [])
-        )
+        all_spells = list(sheet.spellcasting.cantrips or [])
+        for r in range(1, 11):
+            all_spells.extend(getattr(sheet.spellcasting, f"rank_{r}_spells", None) or [])
+
         for sp in all_spells:
             items.append({
                 "_id": uuid.uuid4().hex[:16],
@@ -143,13 +159,30 @@ def export_to_foundry_actor(sheet_or_dict: Union[CharacterSheet, Dict[str, Any]]
                 },
             })
 
-    # 7. Focus Spells
+    # 7. Focus Spells + Linked Focus Spellcasting Entry
     focus_pool_val = 0
     focus_pool_max = 0
     if sheet.focus_spells:
         focus_pool_val = sheet.focus_spells.focus_points
         focus_pool_max = sheet.focus_spells.max_focus_points
-        for fsp in sheet.focus_spells.spells:
+        focus_spells_list = list(sheet.focus_spells.spells or [])
+        focus_entry_id = uuid.uuid4().hex[:16]
+        if focus_spells_list or focus_pool_max > 0:
+            focus_trad = (sheet.focus_spells.tradition or "divine").lower()
+            items.append({
+                "_id": focus_entry_id,
+                "name": f"{focus_trad.title()} Focus Spells",
+                "type": "spellcastingEntry",
+                "system": {
+                    "tradition": {"value": focus_trad},
+                    "prepared": {"value": "focus"},
+                    "spelldc": {
+                        "value": sheet.focus_spells.spell_attack,
+                        "dc": sheet.focus_spells.spell_dc,
+                    },
+                },
+            })
+        for fsp in focus_spells_list:
             items.append({
                 "_id": uuid.uuid4().hex[:16],
                 "name": fsp.name,
@@ -157,6 +190,7 @@ def export_to_foundry_actor(sheet_or_dict: Union[CharacterSheet, Dict[str, Any]]
                 "system": {
                     "category": {"value": "focus"},
                     "level": {"value": fsp.rank},
+                    "location": {"value": focus_entry_id},
                     "traits": {"value": [t.lower() for t in (fsp.traits or [])]},
                     "description": {"value": fsp.description or ""},
                 },
