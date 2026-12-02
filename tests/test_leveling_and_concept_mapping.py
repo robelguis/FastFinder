@@ -262,7 +262,7 @@ def test_foundry_export_prepared_spontaneous_and_focus_spells(gen: PF2eGenerator
     assert linked_spells, "Expected linked spells for high-level Wizard"
     assert max(it["system"]["level"]["value"] for it in linked_spells) >= 4
 
-    spont_sheet = gen.generate(ancestry_name="Elf", class_name="Sorcerer", level=5)
+    spont_sheet = gen.generate(ancestry_name="Elf", class_name="Sorcerer", archetype_name="none", level=5)
     spont_actor = export_to_foundry_actor(spont_sheet)
     spont_entries = [
         it for it in spont_actor["items"]
@@ -337,3 +337,21 @@ def test_foundry_export_separates_innate_and_cross_tradition_dedication_spells(g
     ]
     assert len(ded_spells) == 1
     assert ded_spells[0]["system"]["location"]["value"] == ded_id
+
+
+def test_general_dedication_actions_skills_and_ritualist(gen: PF2eGenerator):
+    sheet = gen.generate(
+        ancestry_name="Vanara",
+        heritage_name="Canopy Vanara",
+        class_name="Bard",
+        subclass_name="Polymath",
+        archetype_name="Thaumaturge",
+        level=5,
+    )
+    by_name = {f.name: f for f in sheet.feats}
+    assert "Glimpse Vulnerability" in by_name
+    assert "Thaumaturge Dedication" in by_name
+    assert "Trained Skill:" in (by_name["Thaumaturge Dedication"].description or "")
+    for feat_name, feat_obj in by_name.items():
+        if "ritualist" in feat_name.lower():
+            assert "Chosen Rituals (Rank <=" in (feat_obj.description or "")

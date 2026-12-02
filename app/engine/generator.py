@@ -11,6 +11,9 @@ from google import genai
 from google.genai import types
 
 from app.engine.archetypes import (
+    format_ritualist_selection,
+    resolve_dedication_skill_training,
+    get_dedication_granted_action_spec,
     ARCHETYPES_CATALOG,
     OSTILLI_GRAFT_ITEM,
     pick_archetype,
@@ -3118,6 +3121,16 @@ class PF2eGenerator:
             traits=traits,
         )
 
+        for idx, f in enumerate(raw_sheet.feats):
+            if "ritualist" in (f.name or "").lower() and "chosen rituals" not in (f.description or "").lower():
+                raw_sheet.feats[idx] = FeatSummary(
+                    id=f.id,
+                    name=f.name,
+                    category=f.category,
+                    action_cost=f.action_cost,
+                    traits=f.traits,
+                    description=(f.description or "").rstrip() + " " + format_ritualist_selection(level),
+                )
         try:
             validated_dict = sanitize_and_validate_sheet(raw_sheet.model_dump())
             validated_dict.pop("validation_warnings", None)
@@ -3846,7 +3859,30 @@ class PF2eGenerator:
                         ))
                         added_feat_names.add(ded_obj["name"].lower())
                         took_arch_feat = True
-                        if ded_obj["name"] in ARCHETYPE_GRANTED_FEATURES:
+                        picked_ded_skill = resolve_dedication_skill_training(
+                            ded_obj["name"], cur_skills, fallback_skills=ALL_SKILL_NAMES
+                        )
+                        if picked_ded_skill and "trained skill:" not in (chosen_feats[-1].description or "").lower():
+                            chosen_feats[-1] = FeatSummary(
+                                id=chosen_feats[-1].id,
+                                name=chosen_feats[-1].name,
+                                category=chosen_feats[-1].category,
+                                action_cost=chosen_feats[-1].action_cost,
+                                traits=chosen_feats[-1].traits,
+                                description=(chosen_feats[-1].description or "").rstrip() + f" Trained Skill: {picked_ded_skill}.",
+                            )
+                        granted_spec = get_dedication_granted_action_spec(ded_obj["name"])
+                        if granted_spec and granted_spec["name"].lower() not in added_feat_names:
+                            chosen_feats.append(FeatSummary(
+                                id=granted_spec["id"],
+                                name=granted_spec["name"],
+                                category=granted_spec["category"],
+                                action_cost=granted_spec.get("action_cost"),
+                                traits=granted_spec.get("traits", []),
+                                description=granted_spec["description"],
+                            ))
+                            added_feat_names.add(granted_spec["name"].lower())
+                        elif ded_obj["name"] in ARCHETYPE_GRANTED_FEATURES:
                             gf_extra = ARCHETYPE_GRANTED_FEATURES[ded_obj["name"]]
                             if gf_extra.name.lower() not in added_feat_names:
                                 chosen_feats.append(gf_extra)
@@ -4601,7 +4637,35 @@ class PF2eGenerator:
                         description=clean_pf2e_text(ded["description"]),
                     ))
                     existing_feat_names.add(ded["name"])
-                    if ded["name"] in ARCHETYPE_GRANTED_FEATURES:
+                    lu_picked_skill = resolve_dedication_skill_training(
+                        ded["name"], lu_skill_ranks, fallback_skills=ALL_SKILL_NAMES
+                    )
+                    if lu_picked_skill:
+                        for sk_entry in lu_skills_list:
+                            if sk_entry.name.lower() == lu_picked_skill.lower() and int(sk_entry.rank or 0) < 2:
+                                sk_entry.rank = 2
+                                sk_entry.rank_letter = "T"
+                        if "trained skill:" not in (chosen_feats[-1].description or "").lower():
+                            chosen_feats[-1] = FeatSummary(
+                                id=chosen_feats[-1].id,
+                                name=chosen_feats[-1].name,
+                                category=chosen_feats[-1].category,
+                                action_cost=chosen_feats[-1].action_cost,
+                                traits=chosen_feats[-1].traits,
+                                description=(chosen_feats[-1].description or "").rstrip() + f" Trained Skill: {lu_picked_skill}.",
+                            )
+                    lu_granted_spec = get_dedication_granted_action_spec(ded["name"])
+                    if lu_granted_spec and lu_granted_spec["name"] not in existing_feat_names:
+                        chosen_feats.append(FeatSummary(
+                            id=lu_granted_spec["id"],
+                            name=lu_granted_spec["name"],
+                            category=lu_granted_spec["category"],
+                            action_cost=lu_granted_spec.get("action_cost"),
+                            traits=lu_granted_spec.get("traits", []),
+                            description=lu_granted_spec["description"],
+                        ))
+                        existing_feat_names.add(lu_granted_spec["name"])
+                    elif ded["name"] in ARCHETYPE_GRANTED_FEATURES:
                         extra_feat = ARCHETYPE_GRANTED_FEATURES[ded["name"]]
                         if extra_feat.name not in existing_feat_names:
                             chosen_feats.append(extra_feat)

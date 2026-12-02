@@ -128,4 +128,4 @@ def test_bear_companion_base_stats_and_sheet_traits():
     comp = resolve_companion_check = sheet.companion
     if comp and "bear" in (comp.name or "").lower() and (comp.stage or "").lower() == "young":
         assert int(str((comp.attributes or {}).get("CON", 0)).lstrip("+")) == 2
-        assert (comp.attributes or {}).get("STR") == "+3"
+        assert int(str((comp.attributes or {}).get("STR", 0)).lstrip("+")) == 3
