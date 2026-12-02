@@ -169,3 +169,39 @@ def test_concept_to_sheet_eidolon_and_construct_concepts(gen: PF2eGenerator, mon
     assert any("construct" in (p.get("creature_type") or "").lower() for p in construct_partners), (
         f"Expected a construct in companion/additional_partners, got: {construct_partners}"
     )
+
+
+def test_catalog_provenance_metadata_present():
+    import json
+    from pathlib import Path
+
+    valid_scopes = {"ORC_MECHANIC", "MIXED_SETTING_MECHANIC", "PAIZO_PRODUCT_IDENTITY"}
+    data_dir = Path("data")
+    checked = 0
+
+    for fname in (
+        "ancestries.json",
+        "backgrounds.json",
+        "classes.json",
+        "equipment.json",
+        "feats.json",
+        "spells.json",
+    ):
+        items = json.loads((data_dir / fname).read_text(encoding="utf-8"))
+        assert isinstance(items, list) and items
+        for entry in items:
+            prov = entry.get("provenance")
+            assert isinstance(prov, dict), f"Missing provenance dict in {fname}: {entry.get('name')}"
+            assert prov.get("license_scope") in valid_scopes
+            checked += 1
+
+    deities = json.loads((data_dir / "deities_domains.json").read_text(encoding="utf-8"))
+    assert isinstance(deities, dict) and deities
+    for section in deities.values():
+        if isinstance(section, dict):
+            for entry in section.values():
+                if isinstance(entry, dict) and "provenance" in entry:
+                    assert entry["provenance"].get("license_scope") in valid_scopes
+                    checked += 1
+
+    assert checked >= 13000
