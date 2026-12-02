@@ -285,3 +285,55 @@ def test_foundry_export_prepared_spontaneous_and_focus_spells(gen: PF2eGenerator
         ]
         assert focus_items
         assert all(it["system"].get("location", {}).get("value") == focus_entry_id for it in focus_items)
+
+
+def test_foundry_export_separates_innate_and_cross_tradition_dedication_spells(gen: PF2eGenerator):
+    from app.engine.foundry import export_to_foundry_actor
+
+    sheet = gen.generate(ancestry_name="Human", class_name="Cleric", level=4)
+    assert sheet.spellcasting is not None
+    sheet.spellcasting.rank_1_spells.append(
+        type(sheet.spellcasting.rank_1_spells[0])(
+            name="Illusory Object (Innate)",
+            rank=1,
+            actions="2 actions",
+            traits=["Illusion", "Arcane"],
+            description="Cast as an innate spell once per day.",
+        )
+    )
+    sheet.spellcasting.cantrips.append(
+        type(sheet.spellcasting.cantrips[0])(
+            name="Ray of Frost (Wizard)",
+            rank=0,
+            actions="2 actions",
+            traits=["Cantrip", "Arcane", "Cold"],
+            description="Granted by Wizard Dedication.",
+        )
+    )
+
+    actor = export_to_foundry_actor(sheet)
+    innate_entries = [
+        it for it in actor["items"]
+        if it["type"] == "spellcastingEntry" and it["system"]["prepared"]["value"] == "innate"
+    ]
+    assert len(innate_entries) == 1
+    innate_id = innate_entries[0]["_id"]
+    innate_spells = [
+        it for it in actor["items"]
+        if it["type"] == "spell" and it["name"] == "Illusory Object (Innate)"
+    ]
+    assert len(innate_spells) == 1
+    assert innate_spells[0]["system"]["location"]["value"] == innate_id
+
+    ded_entries = [
+        it for it in actor["items"]
+        if it["type"] == "spellcastingEntry" and "Wizard Dedication" in it["name"]
+    ]
+    assert len(ded_entries) == 1
+    ded_id = ded_entries[0]["_id"]
+    ded_spells = [
+        it for it in actor["items"]
+        if it["type"] == "spell" and it["name"] == "Ray of Frost (Wizard)"
+    ]
+    assert len(ded_spells) == 1
+    assert ded_spells[0]["system"]["location"]["value"] == ded_id

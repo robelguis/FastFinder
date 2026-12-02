@@ -1,6 +1,6 @@
 import re
 import uuid
-from typing import Any, Dict, Union
+from typing import Any, Dict, Optional, Union
 from app.engine.models import CharacterSheet
 
 RANK_MAP = {"U": 0, "T": 1, "E": 2, "M": 3, "L": 4}
@@ -146,14 +146,81 @@ def export_to_foundry_actor(sheet_or_dict: Union[CharacterSheet, Dict[str, Any]]
         for r in range(1, 11):
             all_spells.extend(getattr(sheet.spellcasting, f"rank_{r}_spells", None) or [])
 
+        ded_tradition_map = {
+            "wizard": "arcane",
+            "magus": "arcane",
+            "druid": "primal",
+            "sorcerer": "primal",
+            "cleric": "divine",
+            "oracle": "divine",
+            "animist": "divine",
+            "bard": "occult",
+            "witch": "occult",
+            "psychic": "occult",
+            "necromancer": "occult",
+        }
+        sub_entry_ids: Dict[str, str] = {}
+        innate_entry_id: Optional[str] = None
+
+        def _ensure_sub_entry(key: str, label: str, prep_mode: str, sub_trad: str) -> str:
+            if key not in sub_entry_ids:
+                eid = uuid.uuid4().hex[:16]
+                sub_entry_ids[key] = eid
+                items.append({
+                    "_id": eid,
+                    "name": label,
+                    "type": "spellcastingEntry",
+                    "system": {
+                        "tradition": {"value": sub_trad},
+                        "prepared": {"value": prep_mode},
+                        "spelldc": {
+                            "value": sheet.spellcasting.spell_attack,
+                            "dc": sheet.spellcasting.spell_dc,
+                        },
+                    },
+                })
+            return sub_entry_ids[key]
+
         for sp in all_spells:
+            sp_name_low = (sp.name or "").lower()
+            sp_desc_low = (sp.description or "").lower()
+            target_loc = sc_entry_id
+
+            if "innate" in sp_name_low or ("innate" in sp_desc_low and sp.rank > 0):
+                if innate_entry_id is None:
+                    innate_entry_id = uuid.uuid4().hex[:16]
+                    items.append({
+                        "_id": innate_entry_id,
+                        "name": f"{tradition.title()} Innate Spells",
+                        "type": "spellcastingEntry",
+                        "system": {
+                            "tradition": {"value": tradition},
+                            "prepared": {"value": "innate"},
+                            "spelldc": {
+                                "value": sheet.spellcasting.spell_attack,
+                                "dc": sheet.spellcasting.spell_dc,
+                            },
+                        },
+                    })
+                target_loc = innate_entry_id
+            else:
+                for ded_cls, ded_trad in ded_tradition_map.items():
+                    if f"({ded_cls})" in sp_name_low and ded_trad != tradition:
+                        target_loc = _ensure_sub_entry(
+                            f"ded_{ded_cls}",
+                            f"{ded_trad.title()} ({ded_cls.title()} Dedication)",
+                            "prepared" if ded_cls in {"wizard", "witch", "magus", "druid", "cleric", "animist", "necromancer"} else "spontaneous",
+                            ded_trad,
+                        )
+                        break
+
             items.append({
                 "_id": uuid.uuid4().hex[:16],
                 "name": sp.name,
                 "type": "spell",
                 "system": {
                     "level": {"value": sp.rank},
-                    "location": {"value": sc_entry_id},
+                    "location": {"value": target_loc},
                     "traits": {"value": [t.lower() for t in (sp.traits or [])]},
                     "description": {"value": sp.description or ""},
                 },
