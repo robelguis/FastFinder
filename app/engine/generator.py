@@ -4406,7 +4406,39 @@ class PF2eGenerator:
             archetype_data = resolve_dynamic_archetype(norm_target, self.feats)
             resolved_arch_name = archetype_data["name"] if archetype_data and archetype_data.get("name") else norm_target.title()
         elif use_dedication and target_level >= 2:
-            archetype_data = pick_archetype(cls["name"], {}, mods, self.feats)
+            _pre_sk_list = current_char.get("skills") or current_char.get("all_skills") or []
+            _pre_sk_ranks = {}
+            for _sk in _pre_sk_list:
+                _sd = _sk if isinstance(_sk, dict) else getattr(_sk, "__dict__", {})
+                if _sd.get("name"):
+                    _pre_sk_ranks[str(_sd["name"]).title()] = int(_sd.get("rank") or 0)
+            _pre_owned = {
+                (f.get("name") if isinstance(f, dict) else getattr(f, "name", ""))
+                for f in (current_char.get("feats") or [])
+            }
+            _pre_sub = (current_char.get("subclass") or {}).get("name") if isinstance(current_char.get("subclass"), dict) else None
+            _cat_by_low_pre = {
+                cf.get("name", "").strip().lower(): cf
+                for cf in (self.feats or [])
+                if isinstance(cf, dict) and cf.get("name")
+            }
+            for _attempt in range(8):
+                cand_arch = pick_archetype(cls["name"], _pre_sk_ranks, mods, self.feats)
+                if not cand_arch or not cand_arch.get("name"):
+                    break
+                ded_feat_name = f"{cand_arch['name']} Dedication"
+                ded_cat = _cat_by_low_pre.get(ded_feat_name.lower())
+                if not ded_cat or check_feat_prerequisites(
+                    ded_cat,
+                    skill_ranks=_pre_sk_ranks,
+                    owned_feat_names=_pre_owned,
+                    attribute_mods=mods,
+                    character_level=target_level,
+                    subclass_name=_pre_sub,
+                    archetype_name=cand_arch["name"],
+                ):
+                    archetype_data = cand_arch
+                    break
             resolved_arch_name = archetype_data["name"] if archetype_data else None
         else:
             resolved_arch_name = None
@@ -4498,6 +4530,35 @@ class PF2eGenerator:
             )
 
         lu_cat_by_low = {cf.get("name", "").strip().lower(): cf for cf in self.feats if isinstance(cf, dict) and cf.get("name")}
+
+        if target_level < old_level and chosen_feats:
+            changed = True
+            while changed:
+                changed = False
+                kept = []
+                for cf in chosen_feats:
+                    base_low = (cf.name or "").split("(", 1)[0].strip().lower()
+                    cat_obj = lu_cat_by_low.get((cf.name or "").strip().lower()) or lu_cat_by_low.get(base_low)
+                    if cat_obj:
+                        other_owned = {x.name for x in chosen_feats if x is not cf}
+                        ok = check_feat_prerequisites(
+                            cat_obj,
+                            skill_ranks=lu_skill_ranks,
+                            owned_feat_names=other_owned,
+                            attribute_mods=mods,
+                            character_level=target_level,
+                            subclass_name=lu_sub_name,
+                            archetype_name=resolved_arch_name,
+                            perception_rank=lu_perc_rank,
+                        )
+                        if not ok:
+                            changed = True
+                            if "dedication" in base_low:
+                                resolved_arch_name = None
+                            continue
+                    kept.append(cf)
+                chosen_feats = kept
+            existing_feat_names = {f.name for f in chosen_feats}
 
         lu_skills_list = existing_skills_data
         for lvl in range(old_level + 1, target_level + 1):
