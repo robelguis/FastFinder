@@ -4428,6 +4428,7 @@ class PF2eGenerator:
                     break
                 ded_feat_name = f"{cand_arch['name']} Dedication"
                 ded_cat = _cat_by_low_pre.get(ded_feat_name.lower())
+                _pre_langs = set(current_char.get("languages") or ["Common"])
                 if not ded_cat or check_feat_prerequisites(
                     ded_cat,
                     skill_ranks=_pre_sk_ranks,
@@ -4436,6 +4437,7 @@ class PF2eGenerator:
                     character_level=target_level,
                     subclass_name=_pre_sub,
                     archetype_name=cand_arch["name"],
+                    languages=_pre_langs,
                 ):
                     archetype_data = cand_arch
                     break
@@ -4532,6 +4534,12 @@ class PF2eGenerator:
         lu_cat_by_low = {cf.get("name", "").strip().lower(): cf for cf in self.feats if isinstance(cf, dict) and cf.get("name")}
 
         if target_level < old_level and chosen_feats:
+            raw_langs = list(current_char.get("languages") or ["Common"])
+            base_anc_langs = list(anc.get("languages") or ["Common"])
+            max_bonus_langs = max(0, int(mods.get("int", 0)))
+            allowed_lang_count = max(len(base_anc_langs), len(base_anc_langs) + max_bonus_langs)
+            lu_langs_set = set(raw_langs[:allowed_lang_count]) or {"Common"}
+
             changed = True
             while changed:
                 changed = False
@@ -4550,6 +4558,7 @@ class PF2eGenerator:
                             subclass_name=lu_sub_name,
                             archetype_name=resolved_arch_name,
                             perception_rank=lu_perc_rank,
+                            languages=lu_langs_set,
                         )
                         if not ok:
                             changed = True
