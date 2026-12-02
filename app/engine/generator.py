@@ -1790,6 +1790,7 @@ def _resolve_character_senses(
         "minotaur", "elf", "gnome", "goblin", "leshy", "catfolk", "kitsune",
         "ratfolk", "tengu", "azarketi", "changeling", "aiuvarin", "dromaar",
         "ardande", "talos", "sylph", "undine", "ifrit", "oread", "suli", "nephilim",
+        "dragonblood", "beastkin",
     )
     darkvision_ancestries = (
         "dwarf", "orc", "kobold", "hobgoblin", "fetchling", "android",
@@ -1800,7 +1801,13 @@ def _resolve_character_senses(
         _add("Greater Darkvision")
     elif "darkvision" in anc_vision or "darkvision" in her_low or any(a in anc_name for a in darkvision_ancestries):
         _add("Darkvision")
-    elif "low-light" in anc_vision or "low-light" in her_low or "low-light vision" in anc_desc or any(a in anc_name for a in low_light_ancestries):
+    elif (
+        "low-light" in anc_vision
+        or "low-light" in her_low
+        or "low-light vision" in anc_desc
+        or any(a in anc_name for a in low_light_ancestries)
+        or any(h in her_low for h in low_light_ancestries)
+    ):
         _add("Low-Light Vision")
 
     feat_entries = []

@@ -225,3 +225,20 @@ def test_rare_versatile_heritages_and_explicit_selection(gen: PF2eGenerator):
     assert any(name in rolled for name in versatile_names), (
         f"Expected at least one rare versatile heritage across 150 rolls, got: {dict(rolled)}"
     )
+
+
+def test_versatile_heritage_traits_and_senses(gen: PF2eGenerator):
+    expected = {
+        "Changeling": ("changeling", {"Low-Light Vision", "Darkvision"}),
+        "Nephilim": ("nephilim", {"Low-Light Vision", "Darkvision"}),
+        "Dragonblood": ("dragonblood", {"Low-Light Vision", "Darkvision"}),
+        "Beastkin": ("beastkin", {"Low-Light Vision", "Darkvision"}),
+        "Aiuvarin": ("elf", {"Low-Light Vision", "Darkvision"}),
+        "Dromaar": ("orc", {"Low-Light Vision", "Darkvision"}),
+    }
+    for heritage, (expected_trait, valid_senses) in expected.items():
+        sheet = gen.generate(ancestry_name="Bugbear", heritage_name=heritage, level=1).model_dump()
+        traits = {t.lower() for t in (sheet.get("traits") or [])}
+        senses = set(sheet.get("senses") or [])
+        assert expected_trait in traits, f"{heritage} missing trait {expected_trait}: {traits}"
+        assert senses & valid_senses, f"{heritage} missing expected vision sense: {senses}"
