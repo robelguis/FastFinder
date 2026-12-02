@@ -441,6 +441,8 @@ USER CONCEPT: "{concept_text}"
                     spec.companion_kind = "animal"
             # Map companion kind to native class or dedication archetype if unspecified
             cls_l = (spec.character_class or "").lower()
+            if cls_l == "inventor" and spec.companion_kind == "construct" and not spec.subclass:
+                spec.subclass = "Construct Innovation"
             if spec.companion_kind == "eidolon":
                 if not spec.character_class and not spec.archetype:
                     spec.character_class = "Summoner"
