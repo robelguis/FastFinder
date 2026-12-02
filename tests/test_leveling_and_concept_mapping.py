@@ -205,3 +205,23 @@ def test_catalog_provenance_metadata_present():
                     checked += 1
 
     assert checked >= 13000
+
+
+def test_rare_versatile_heritages_and_explicit_selection(gen: PF2eGenerator):
+    from collections import Counter
+    from app.engine.heritages import VERSATILE_HERITAGES
+
+    versatile_names = {h["name"].lower() for h in VERSATILE_HERITAGES}
+
+    explicit = gen.generate(ancestry_name="Bugbear", heritage_name="Nephilim", level=1).model_dump()
+    assert (explicit.get("heritage") or "").lower() == "nephilim"
+
+    rolled = Counter()
+    for _ in range(150):
+        sheet = gen.generate(ancestry_name="Bugbear", level=1).model_dump()
+        rolled[(sheet.get("heritage") or "").lower()] += 1
+
+    assert any(name in rolled for name in ("tangle-tooth bugbear", "vicious bugbear"))
+    assert any(name in rolled for name in versatile_names), (
+        f"Expected at least one rare versatile heritage across 150 rolls, got: {dict(rolled)}"
+    )

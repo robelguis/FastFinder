@@ -319,7 +319,10 @@ def resolve_heritage(ancestry_name: str, requested_heritage: Optional[str] = Non
             if clean_req == vh["name"].lower() or clean_req in vh["name"].lower():
                 return dict(vh)
 
+    VERSATILE_HERITAGE_CHANCE = 0.06
     if pool:
+        if VERSATILE_HERITAGES and random.random() < VERSATILE_HERITAGE_CHANCE:
+            return dict(random.choice(VERSATILE_HERITAGES))
         return dict(random.choice(pool))
 
     return {
