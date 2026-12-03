@@ -3462,10 +3462,9 @@ class PF2eGenerator:
             _arch_slug = re.sub(r"[^a-z0-9]+", "-", (archetype_data.get("name") or archetype_name or "").lower()).strip("-")
             _arch_rule = ARCHETYPE_RULES.get(_arch_slug) or ARCHETYPE_RULES.get(_arch_slug.replace("-dedication", ""))
             if _arch_rule:
-                _seeded = list(req_skills_spec or [])
-                for _req_sk in (_arch_rule.get("req_skills") or {}).keys():
-                    if _req_sk not in _seeded:
-                        _seeded.append(_req_sk)
+                _seeded = dict(req_skills_spec) if isinstance(req_skills_spec, dict) else {s: 2 for s in (req_skills_spec or [])}
+                for _req_sk, _req_rk in (_arch_rule.get("req_skills") or {}).items():
+                    _seeded[_req_sk] = max(int(_seeded.get(_req_sk, 0)), int(_req_rk or 2))
                 req_skills_spec = _seeded or req_skills_spec
         _skill_state: Dict[str, Any] = {"skills": None, "lore": None}
 
