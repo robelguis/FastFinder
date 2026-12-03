@@ -1749,22 +1749,29 @@ function updateHeritageDropdown() {
 
       const strikesTbody = document.getElementById('strikesTbody');
       strikesTbody.innerHTML = '';
+      const cleanStrikeText = (val) => String(val ?? '')
+        .replace(/\$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
       (data.equipment?.strikes || []).forEach(s => {
         const row = document.createElement('tr');
         const mapSec = s.map_second !== undefined ? formatMod(s.map_second) : formatMod(s.attack_bonus - 5);
         const mapThird = s.map_third !== undefined ? formatMod(s.map_third) : formatMod(s.attack_bonus - 10);
         const mapDisplay = `${formatMod(s.attack_bonus)} / ${mapSec} / ${mapThird}`;
-        const traitParts = (s.traits || []).map(t => String(t));
+        const traitParts = (s.traits || []).map(t => cleanStrikeText(t)).filter(Boolean);
         const specParts = traitParts.filter(t => t.startsWith('Crit Spec') || t.startsWith('Runes:'));
         const baseTraits = traitParts.filter(t => !t.startsWith('Crit Spec') && !t.startsWith('Runes:'));
         const noteHtml = specParts.length
-          ? `<div style="font-size: 0.68rem; color: #475569; margin-top: 2px;">${specParts.join(' • ')}</div>`
+          ? `<div style="font-size: 0.66rem; color: #475569; margin-top: 2px; line-height: 1.25; font-variant-ligatures: none;">${specParts.join(' • ')}</div>`
           : '';
+        const dmgDice = cleanStrikeText(s.damage_dice);
+        const dmgType = cleanStrikeText(s.damage_type);
+        const dmgText = [dmgDice, dmgType].filter(Boolean).join(' ');
         row.innerHTML = `
-          <td><span class="w-name">${s.name}</span>${noteHtml}</td>
-          <td class="w-map">${mapDisplay}</td>
-          <td class="w-dmg">${String(s.damage_dice || '').replace(/(\d+)d(\d+)/gi, '$1d$2')} ${s.damage_type}</td>
-          <td class="w-traits">${baseTraits.join(', ')}</td>
+          <td style="font-variant-ligatures: none;"><span class="w-name">${cleanStrikeText(s.name)}</span>${noteHtml}</td>
+          <td class="w-map" style="font-variant-ligatures: none; white-space: nowrap;">${mapDisplay}</td>
+          <td class="w-dmg" style="font-variant-ligatures: none;">${dmgText}</td>
+          <td class="w-traits" style="font-variant-ligatures: none;">${baseTraits.join(', ')}</td>
         `;
         strikesTbody.appendChild(row);
       });
