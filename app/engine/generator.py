@@ -1733,6 +1733,22 @@ def enforce_weapon_loadout(
                 continue
             non_natural_strikes.append(_build_weapon_strike_entry(cand, level, mods, cls_name, strike_cls))
 
+    if not strict_only_weapon and non_natural_strikes:
+        if not any(_is_ranged_weapon_entry(s) for s in non_natural_strikes):
+            ranged_strike = None
+            for r_cand in ("Shortbow", "Longbow", "Composite Shortbow", "Crossbow"):
+                try:
+                    ranged_strike = _build_weapon_strike_entry(r_cand, level, mods, cls_name, strike_cls)
+                    if ranged_strike is not None:
+                        break
+                except Exception:
+                    continue
+            if ranged_strike is not None:
+                if len(non_natural_strikes) >= 2:
+                    non_natural_strikes[1] = ranged_strike
+                else:
+                    non_natural_strikes.append(ranged_strike)
+
     # Cap non-natural weapons at 2 while keeping all bespoke and natural attacks
     capped_non_natural = non_natural_strikes[:2]
     equipment_loadout.strikes = _dedupe_strikes(bespoke_strikes + capped_non_natural + natural_strikes)
