@@ -375,19 +375,44 @@ USER CONCEPT: "{concept_text}"
                     break
 
         # 3. Archetype / Multiclass detection
-        llm_arch = (llm_data.get("archetype") or "").lower()
-        if llm_arch and llm_arch != "none":
-            spec.archetype = self.archetype_map.get(llm_arch) or llm_data.get("archetype")
+        def _clean_archetype_phrase(raw: str) -> str:
+            cleaned = re.sub(r"^(?:[,;\s]+|\b(?:and|or|with|plus|the|a|an)\b)+", "", (raw or "").lower(), flags=re.I)
+            cleaned = re.sub(r"\s+(?:archetype|dedication)\s*$", "", cleaned, flags=re.I)
+            return re.sub(r"\s+", " ", cleaned).strip(" ,;:-")
+
+        def _resolve_archetype_candidate(raw: str) -> Optional[str]:
+            norm = _clean_archetype_phrase(raw)
+            if not norm or norm == "none":
+                return None
+            if norm in self.archetype_map:
+                return self.archetype_map[norm]
+            ded_key = f"{norm} dedication"
+            if ded_key in self.archetype_map:
+                return self.archetype_map[ded_key]
+            matched = self._match_longest_phrase(norm, self.archetype_map)
+            if matched:
+                return matched
+            return norm.title()
+
+        llm_arch = (llm_data.get("archetype") or "").strip()
+        if llm_arch and llm_arch.lower() != "none":
+            spec.archetype = _resolve_archetype_candidate(llm_arch)
 
         if not spec.archetype:
             # Look for "<Archetype> dedication" or "<Archetype> archetype" or "multiclass <Class>"
             arch_pattern = re.search(
-                r"\b([a-z][a-z\s'-]{2,28}?)\s+(?:dedication|archetype)\b|\bmulticlass\s+([a-z][a-z\s'-]{2,24}?)\b",
+                r"\b([a-z][a-z\s'-]{2,36}?)\s+(?:dedication|archetype)\b|\bmulticlass\s+([a-z][a-z\s'-]{2,28}?)\b",
                 text_lower,
             )
             if arch_pattern:
-                cand = (arch_pattern.group(1) or arch_pattern.group(2) or "").strip()
-                spec.archetype = self._match_longest_phrase(cand, self.archetype_map) or cand.title()
+                cand = arch_pattern.group(1) or arch_pattern.group(2) or ""
+                spec.archetype = _resolve_archetype_candidate(cand)
+            else:
+                # Check non-class archetype names directly (e.g., Beastmaster, Familiar Master, Sentinel, Medic)
+                non_class_archs = {
+                    k: v for k, v in self.archetype_map.items() if k not in self.class_map
+                }
+                spec.archetype = self._match_longest_phrase(text_lower, non_class_archs)
             else:
                 # Check non-class archetype names directly (e.g., Beastmaster, Familiar Master, Sentinel, Medic)
                 non_class_archs = {
