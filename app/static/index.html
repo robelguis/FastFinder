@@ -1511,7 +1511,11 @@ function updateHeritageDropdown() {
         return Boolean(fname) && (fLow.includes("dedication") || traits.includes("dedication"));
       });
       if (data.archetype && currentLevel >= 2) {
-        archBadge.textContent = `${data.archetype} Dedication`;
+        const primaryDed = `${data.archetype} Dedication`;
+        const extraDeds = (data.feats || [])
+          .map(f => String(f.name || '').trim())
+          .filter(n => n.toLowerCase().includes('dedication') && n.toLowerCase() !== primaryDed.toLowerCase());
+        archBadge.textContent = extraDeds.length ? `${primaryDed} / ${extraDeds.join(' / ')}` : primaryDed;
         archBadge.style.display = 'inline-block';
       } else if (ownedDedFeat) {
         archBadge.textContent = (ownedDedFeat.name || "").trim();
@@ -1759,7 +1763,7 @@ function updateHeritageDropdown() {
         row.innerHTML = `
           <td><span class="w-name">${s.name}</span>${noteHtml}</td>
           <td class="w-map">${mapDisplay}</td>
-          <td class="w-dmg">${s.damage_dice} ${s.damage_type}</td>
+          <td class="w-dmg">${String(s.damage_dice || '').replace(/(\d+)d(\d+)/gi, '$1d$2')} ${s.damage_type}</td>
           <td class="w-traits">${baseTraits.join(', ')}</td>
         `;
         strikesTbody.appendChild(row);
@@ -1848,7 +1852,7 @@ function updateHeritageDropdown() {
             <span style="font-size: 0.68rem; font-weight: 800; padding: 0.1rem 0.4rem; border-radius: 4px; background: ${badgeBg}; color: ${badgeColor};">${badgeText}</span>
           </div>
           <div class="detail-card-meta">${f.category} | Traits: [${(f.traits || []).join(', ')}]</div>
-          <div class="detail-card-body">${f.description || ''}</div>
+          <div class="detail-card-body">${String(f.description || '').replace(/^\s*passive\b[:\s-]*/i, '')}</div>
         `;
         return card;
       };
