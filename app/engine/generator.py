@@ -671,6 +671,7 @@ def sync_feat_partners(
                 class_name=class_name, level=level, aquatic_only=has_marine_ally,
                 is_pet=False, forced_species=forced_sp, description_text=concept_text,
                 archetype_name=archetype_name,
+                ancestry_name=ancestry_name, heritage_name=heritage_name,
             ))
         elif has_pet_feat:
             _append_unique(resolve_familiar(
@@ -678,6 +679,7 @@ def sync_feat_partners(
                 master_will=master_will, master_perception=3 + level,
                 class_name=class_name, level=level, aquatic_only=has_friend_of_the_sea, is_pet=True,
                 description_text=concept_text,
+                ancestry_name=ancestry_name, heritage_name=heritage_name,
             ))
 
     return partners

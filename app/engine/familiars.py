@@ -137,7 +137,17 @@ def resolve_familiar(
     description_text: Optional[str] = None,
     archetype_name: Optional[str] = None,
     is_undead_familiar: bool = False,
+    ancestry_name: str = "",
+    heritage_name: str = "",
 ) -> PartnerCreatureData:
+    context_low = f"{ancestry_name} {heritage_name} {description_text or ''}".lower()
+    explicit_aquatic = aquatic_only or any(
+        k in context_low for k in ("aquatic", "marine", "ocean", "sea ", "tidepool", "octopus", "crab", "azarketi", "athamaru")
+    )
+    is_fire_lineage = any(
+        k in context_low for k in ("ifrit", "efreet", "fire", "flame", "ember", "cinder", "magma", "ash ", "forge", "volcan")
+    )
+
     if forced_species == "elemental":
         pool = [k for k, v in FAMILIAR_SPECIES.items() if v.get("elemental")]
     elif forced_species and forced_species in FAMILIAR_SPECIES:
@@ -146,6 +156,10 @@ def resolve_familiar(
         pool = [k for k, v in FAMILIAR_SPECIES.items() if v.get("aquatic") and not v.get("elemental")]
     else:
         pool = [k for k, v in FAMILIAR_SPECIES.items() if not v.get("elemental")]
+        if not explicit_aquatic:
+            non_aquatic = [k for k in pool if not FAMILIAR_SPECIES[k].get("aquatic")]
+            if non_aquatic and (is_fire_lineage or is_pet):
+                pool = non_aquatic
 
     key = random.choice(pool)
     cfg = FAMILIAR_SPECIES[key]

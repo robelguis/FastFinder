@@ -348,6 +348,9 @@ def _pick_contextual_species(
         weights["shark"] += 6.0
         weights["octopus"] += 6.0
         weights["crocodile"] += 4.0
+    elif any(k in context_blob for k in ("ifrit", "efreet", "fire", "flame", "ember", "cinder", "magma", "ash", "forge")):
+        weights["shark"] = 0.0
+        weights["octopus"] = 0.0
     if any(k in context_blob for k in ("bounty", "guard", "investigator", "detective", "city", "halfling", "human")):
         weights["dog"] += 4.0
         weights["wolf"] += 2.5
