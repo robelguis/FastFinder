@@ -641,7 +641,8 @@ def sync_feat_partners(
     has_elemental_familiar = any("elemental familiar" in fn for fn in feat_names)
     has_familiar_feat = any(_has_real_familiar_feat(fn) for fn in feat_names)
     has_friend_of_the_sea = "friend of the sea" in feat_names or "friend of the sea" in all_feat_str
-    has_pet_feat = ("pet" in feat_names) or has_friend_of_the_sea
+    concept_wants_pet = bool(re.search(r"\bpet\b", (concept_text or "").lower()))
+    has_pet_feat = ("pet" in feat_names) or has_friend_of_the_sea or concept_wants_pet
     is_animal_partner_class = cls_lower == "ranger" or (cls_lower == "druid" and any("animal" in f for f in feat_names))
 
     if (
@@ -673,7 +674,7 @@ def sync_feat_partners(
                 archetype_name=archetype_name,
                 ancestry_name=ancestry_name, heritage_name=heritage_name,
             ))
-        elif has_pet_feat:
+        elif has_pet_feat and not partners:
             _append_unique(resolve_familiar(
                 master_ac=master_ac, master_fort=master_fort, master_ref=master_ref,
                 master_will=master_will, master_perception=3 + level,

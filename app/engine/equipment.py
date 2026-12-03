@@ -715,10 +715,23 @@ def resolve_equipment(
         m in arch_low for m in ("fighter", "ranger", "barbarian", "champion", "monk", "rogue", "swashbuckler", "gunslinger", "archer", "mauler")
     )
 
+    feat_name_blob = " ".join(
+        ((f.get("name") if isinstance(f, dict) else getattr(f, "name", "")) or "").lower()
+        for f in (feats or [])
+    )
+    has_unconventional_weaponry = "unconventional weaponry" in feat_name_blob
+    effective_requested_weapons = list(requested_weapons or [])
+    if has_unconventional_weaponry and not strict_only_weapon and not effective_requested_weapons:
+        unconv_candidates = ["Gnome Flickmace", "Dwarven Scattergun", "Orc Knuckle Dagger", "Elven Branched Spear"]
+        for cand_name in unconv_candidates:
+            if find_base_weapon(cand_name):
+                effective_requested_weapons.append(cand_name)
+                break
+
     raw_weps = []
-    if requested_weapons:
+    if effective_requested_weapons:
         martial_set = {w["name"].lower() for w in (MARTIAL_TWO_HANDED + MARTIAL_ONE_HANDED + MARTIAL_FINESSE + MARTIAL_RANGED)}
-        for rw_name in requested_weapons:
+        for rw_name in effective_requested_weapons:
             base_w = find_base_weapon(rw_name)
             if not base_w:
                 continue
