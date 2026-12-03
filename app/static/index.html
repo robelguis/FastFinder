@@ -3202,26 +3202,83 @@ function updateHeritageDropdown() {
       if (eq.cp) wealthParts.push(`${eq.cp} cp`);
       const wealthText = eq.wealth || moneyText || (wealthParts.length ? wealthParts.join(', ') : '0 gp');
 
+      const dotsForRank = (rankVal) => {
+        const r = String(rankVal || '').toLowerCase();
+        if (r.includes('legendary') || r.includes('••••') || r === '4' || r === 'l') return '••••';
+        if (r.includes('master') || r.includes('•••') || r === '3' || r === 'm') return '•••';
+        if (r.includes('expert') || r.includes('••') || r === '2' || r === 'e') return '••';
+        if (r.includes('trained') || r.includes('•') || r === '1' || r === 't') return '•';
+        return '';
+      };
+
       let skillsHtml = '';
-      const skillRows = Array.from(document.querySelectorAll('#skillsContainer .skill-row, #skillsContainer > div'));
-      if (skillRows.length) {
-        skillsHtml = skillRows.map(row => {
-          const text = (row.textContent || '').replace(/\s+/g, ' ').trim();
-          const modMatch = text.match(/([+-]\d+)\s*$/);
-          const modStr = modMatch ? modMatch[1] : '+0';
-          const labelStr = modMatch ? text.slice(0, modMatch.index).trim() : text;
-          const rankEl = row.querySelector('[class*="rank"], [class*="prof"]');
-          const r = String(rankEl ? rankEl.textContent : text).toLowerCase();
-          let dots = '';
-          if (r.includes('legendary') || r.includes('••••')) dots = '••••';
-          else if (r.includes('master') || r.includes('•••')) dots = '•••';
-          else if (r.includes('expert') || r.includes('••')) dots = '••';
-          else if (r.includes('trained') || r.includes('•')) dots = '•';
-          return `<div class="pp-skill-cell">
-            <span class="pp-skill-name">${escapeHtml(labelStr)}</span>
-            <span class="pp-skill-mod">${escapeHtml(modStr)} <span class="pp-pips">${dots}</span></span>
-          </div>`;
-        }).join('');
+      const rawSkills = data.skills;
+      if (rawSkills && typeof rawSkills === 'object') {
+        const entries = Array.isArray(rawSkills)
+          ? rawSkills.map(s => [s.name || s.skill || '', s])
+          : Object.entries(rawSkills);
+        skillsHtml = entries
+          .filter(([k]) => Boolean(String(k || '').trim()))
+          .map(([k, val]) => {
+            const obj = (val && typeof val === 'object') ? val : { modifier: val };
+            const modNum = obj.modifier ?? obj.mod ?? obj.total ?? obj.bonus ?? 0;
+            const modStr = fmtMod(modNum);
+            const attrTag = obj.attribute || obj.ability || '';
+            const labelStr = attrTag ? `${k} (${String(attrTag).toUpperCase()})` : String(k);
+            const dots = dotsForRank(obj.rank ?? obj.proficiency ?? obj.dots ?? '');
+            return `<div class="pp-skill-cell">
+              <span class="pp-skill-name">${escapeHtml(labelStr)}</span>
+              <span class="pp-skill-mod">${escapeHtml(modStr)} <span class="pp-pips">${dots}</span></span>
+            </div>`;
+          }).join('');
+      }
+
+      if (!skillsHtml) {
+        const skillRows = Array.from(document.querySelectorAll('#skillsContainer .skill-row, #skillsContainer > div'));
+        if (skillRows.length) {
+          skillsHtml = skillRows.map(row => {
+            const text = (row.textContent || '').replace(/\s+/g, ' ').trim();
+            const modMatch = text.match(/([+-]\d+)\s*$/);
+            const modStr = modMatch ? modMatch[1] : '+0';
+            const labelStr = modMatch ? text.slice(0, modMatch.index).trim() : text;
+            const rankEl = row.querySelector('[class*="rank"], [class*="prof"]');
+            const dots = dotsForRank(rankEl ? rankEl.textContent : text);
+            return `<div class="pp-skill-cell">
+              <span class="pp-skill-name">${escapeHtml(labelStr)}</span>
+              <span class="pp-skill-mod">${escapeHtml(modStr)} <span class="pp-pips">${dots}</span></span>
+            </div>`;
+          }).join('');
+        }
+      }
+
+      const partnersList = Array.isArray(data.companions) && data.companions.length
+        ? data.companions
+        : (data.companion ? [data.companion] : []);
+      const companionPrintHtml = partnersList.map(p => {
+        if (!p || typeof p !== 'object') return '';
+        const pName = p.name || 'Companion';
+        const pType = p.creature_type || p.kind || 'Companion';
+        const pMeta = [p.size, p.speed ? `Speed ${p.speed}` : '', p.perception ? `Perception ${fmtMod(p.perception)}` : ''].filter(Boolean).join(' | ');
+        const pStats = `AC ${p.ac ?? '—'} | Max HP ${p.hp ?? p.max_hp ?? '—'} | Fort ${fmtMod(p.fort ?? p.fortitude ?? 0)} | Ref ${fmtMod(p.ref ?? p.reflex ?? 0)} | Will ${fmtMod(p.will ?? 0)}`;
+        const pDesc = cleanRulesText(p.description || p.summary || p.ability || '');
+        return `<div class="pp-sec-hdr">Pet / Companion</div>
+          <div class="pp-note"><strong>${escapeHtml(pName)}</strong> (${escapeHtml(pType)})${pMeta ? ` &mdash; ${escapeHtml(pMeta)}` : ''}</div>
+          <div class="pp-note">${escapeHtml(pStats)}</div>
+          ${pDesc ? `<div class="pp-note">${escapeHtml(pDesc)}</div>` : ''}`;
+      }).join('');
+
+      let deityPrintHtml = '';
+      if (data.deity && typeof data.deity === 'object' && data.deity.name) {
+        const d = data.deity;
+        const dMeta = [
+          d.favored_weapon ? `Favored Weapon: ${d.favored_weapon}` : '',
+          d.sanctification ? `Sanctification: ${d.sanctification}` : '',
+          d.font ? `Font: ${d.font}` : '',
+        ].filter(Boolean).join(' &bull; ');
+        const dDomains = Array.isArray(d.domains) && d.domains.length ? `Domains: ${d.domains.join(', ')}` : '';
+        deityPrintHtml = `<div class="pp-sec-hdr">Deity</div>
+          <div class="pp-note"><strong>${escapeHtml(d.name)}</strong>${dMeta ? ` &mdash; ${dMeta}` : ''}</div>
+          ${dDomains ? `<div class="pp-note">${escapeHtml(dDomains)}</div>` : ''}`;
       }
 
       const equipGlossary = [];
@@ -3322,6 +3379,8 @@ function updateHeritageDropdown() {
                 <div class="pp-sec-hdr">Skills</div>
                 <div class="pp-skills-grid">${skillsHtml}</div>
                 <div class="pp-note" style="margin-top:3px;">&bull; = Trained &nbsp; &bull;&bull; = Expert &nbsp; &bull;&bull;&bull; = Master &nbsp; &bull;&bull;&bull;&bull; = Legendary</div>
+                  ${companionPrintHtml}
+                  ${deityPrintHtml}
 
 
               </div>
