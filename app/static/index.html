@@ -1811,22 +1811,27 @@ function updateHeritageDropdown() {
       const archDescEl = document.getElementById("archetypeBoxDesc");
       document.querySelectorAll(".extra-dedication-box").forEach(el => el.remove());
       if (archBoxEl) {
-        const primaryArch = (data.archetype && currentLevel >= 2) ? data.archetype.trim() : "";
-        if (primaryArch) {
+        const rawArch = (data.archetype && currentLevel >= 2) ? data.archetype.trim() : "";
+        const baseArch = rawArch ? rawArch.replace(/\s+dedication$/i, "").trim() : "";
+        const primaryDedTitle = baseArch ? `${baseArch} Dedication` : "";
+        if (primaryDedTitle) {
           archBoxEl.style.display = "block";
-          archTitleEl.textContent = `${primaryArch} Dedication`;
-          archDescEl.textContent = data.archetype_description || `Grants dedication feats and training for the ${primaryArch} archetype.`;
+          archTitleEl.textContent = primaryDedTitle;
+          archDescEl.textContent = data.archetype_description || `Grants dedication feats and training for the ${baseArch} archetype.`;
         } else {
           archBoxEl.style.display = "none";
         }
 
-        const primaryDedLower = primaryArch ? `${primaryArch.toLowerCase()} dedication` : "";
+        const seenDedNames = new Set(primaryDedTitle ? [primaryDedTitle.toLowerCase()] : []);
         const extraDeds = (data.feats || []).filter(f => {
           const fname = (f.name || "").trim();
           const fLow = fname.toLowerCase();
+          if (!fname) return false;
           const traits = (f.traits || []).map(t => String(t).toLowerCase());
           const isDed = fLow.includes("dedication") || traits.includes("dedication");
-          return isDed && fLow !== primaryDedLower;
+          if (!isDed || seenDedNames.has(fLow)) return false;
+          seenDedNames.add(fLow);
+          return true;
         });
 
         let insertAfter = archBoxEl;
