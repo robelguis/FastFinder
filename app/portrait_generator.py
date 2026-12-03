@@ -114,7 +114,7 @@ def _strip_outer_background(raw_bytes: bytes, tolerance: int = 34) -> tuple[byte
         pixels[cx, cy] = (0, 0, 0, 0)
         for nx in range(max(0, cx - 1), min(w, cx + 2)):
             for ny in range(max(0, cy - 1), min(h, cy + 2)):
-                if not visited[nx][ny] and _is_bg_candidate(pixels[nx][ny][:3], 1.0):
+                if not visited[nx][ny] and _is_bg_candidate(pixels[nx, ny][:3], 1.0):
                     visited[nx][ny] = True
                     q.append((nx, ny))
 
