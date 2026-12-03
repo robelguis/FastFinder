@@ -1755,11 +1755,21 @@ function updateHeritageDropdown() {
         return Boolean(fname) && (fLow.includes("dedication") || traits.includes("dedication"));
       });
       if (data.archetype && currentLevel >= 2) {
-        const primaryDed = `${data.archetype} Dedication`;
-        const extraDeds = (data.feats || [])
-          .map(f => String(f.name || '').trim())
-          .filter(n => n.toLowerCase().includes('dedication') && n.toLowerCase() !== primaryDed.toLowerCase());
-        archBadge.textContent = extraDeds.length ? `${primaryDed} / ${extraDeds.join(' / ')}` : primaryDed;
+        const baseArch = String(data.archetype).replace(/\s+dedication$/i, '').trim();
+        const primaryDed = `${baseArch} Dedication`;
+        const seenLower = new Set([primaryDed.toLowerCase()]);
+        const dedParts = [primaryDed];
+        for (const f of (data.feats || [])) {
+          const fname = String((f && f.name) || '').trim();
+          const fLow = fname.toLowerCase();
+          if (!fname || !fLow.includes('dedication')) continue;
+          const normDed = `${fname.replace(/\s+dedication$/i, '').trim()} Dedication`;
+          if (!seenLower.has(normDed.toLowerCase())) {
+            seenLower.add(normDed.toLowerCase());
+            dedParts.push(normDed);
+          }
+        }
+        archBadge.textContent = dedParts.join(' / ');
         archBadge.style.display = 'inline-block';
       } else if (ownedDedFeat) {
         archBadge.textContent = (ownedDedFeat.name || "").trim();
