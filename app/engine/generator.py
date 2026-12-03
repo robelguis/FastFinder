@@ -11,6 +11,7 @@ from google import genai
 from google.genai import types
 
 from app.engine.archetypes import (
+    ARCHETYPE_RULES,
     format_ritualist_selection,
     resolve_dedication_skill_training,
     get_dedication_granted_action_spec,
