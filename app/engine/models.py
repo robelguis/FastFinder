@@ -1,4 +1,4 @@
-from pydantic import BaseModel, field_validator, Field
+from pydantic import BaseModel, field_validator, Field, ConfigDict
 from typing import List, Optional, Dict, Any, Union
 
 class AttributeModifiers(BaseModel):
@@ -9,9 +9,7 @@ class AttributeModifiers(BaseModel):
     wisdom: int = Field(..., alias="wis")
     charisma: int = Field(..., alias="cha")
 
-    class Config:
-        populate_by_name = True
-
+    model_config = ConfigDict(populate_by_name=True)
 class Proficiency(BaseModel):
     rank: int          # 0=Untrained, 2=Trained, 4=Expert, 6=Master, 8=Legendary
     rank_letter: str   # U, T, E, M, L
