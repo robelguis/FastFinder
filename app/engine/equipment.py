@@ -567,52 +567,47 @@ def _should_equip_shield(
     feats: Optional[List[Any]] = None,
 ) -> bool:
     """Determine if a shield fits the character's hand economy, class, and build."""
-    feat_str = " ".join(
-        (f.get("name") if isinstance(f, dict) else getattr(f, "name", str(f))).lower()
+    feat_blob = " ".join(
+        f"{(f.get('name') if isinstance(f, dict) else getattr(f, 'name', str(f)))} {(f.get('description') if isinstance(f, dict) else getattr(f, 'description', ''))}"
         for f in (feats or [])
-    )
+    ).lower()
     sub_lower = (subclass_name or "").lower()
     arch_lower = (archetype_name or "").lower()
 
-    # Explicit shield builds always get a shield if hands allow
+    # Any feat referencing shield mechanics or shield-focused archetypes signals a shield build
     explicit_shield_build = (
-        "shield block" in feat_str
-        or "bastion" in arch_lower
-        or "viking" in arch_lower
-        or "everstand" in feat_str
-        or "reactive shield" in feat_str
+        "shield" in feat_blob
+        or any(tok in arch_lower for tok in ("bastion", "viking", "shield"))
     )
 
     # Free-hand classes/subclasses never equip a shield unless explicitly a shield build
-    if cls_key in ("thaumaturge", "monk", "gunslinger"):
+    if cls_key in ("thaumaturge", "monk", "gunslinger") and not explicit_shield_build:
         return False
     if cls_key == "magus" and ("laughing shadow" in sub_lower or "starlit span" in sub_lower):
         return False
 
-    # Check if primary weapon occupies both hands or is a bow/crossbow/firearm
-    two_hand_names = (
-        {w["name"].lower() for w in MARTIAL_TWO_HANDED}
-        | {w["name"].lower() for w in TWO_HANDED_SNIPER_FIREARMS}
-        | {w["name"].lower() for w in VANGUARD_FIREARMS}
-        | {"longspear", "elven curve blade", "elven branched spear", "halfling sling staff", "crossbow"}
-    )
+    # Inspect primary weapon properties directly: two-handed or ranged/ranged-loading weapons block a shield
     if raw_weps:
         p_wep = raw_weps[0]
-        p_name = p_wep.get("name", "").lower()
-        p_traits = " ".join(p_wep.get("traits", [])).lower()
+        p_name = str(p_wep.get("name") or "").lower()
+        p_traits = " ".join(str(t).lower() for t in (p_wep.get("traits") or []))
         if (
-            p_name in two_hand_names
-            or "bow" in p_name
-            or "crossbow" in p_name
+            p_wep.get("hands", 1) == 2
+            or "two-hand" in p_traits
             or "range " in p_traits
-            or p_wep.get("hands", 1) == 2
+            or any(tok in p_name for tok in ("bow", "crossbow", "pistol", "musket", "rifle", "blunderbuss", "scattergun", "sling staff"))
         ):
             return False
 
-    # Dual-wielders (2 melee weapons in raw_weps) have both hands full
-    melee_count = sum(1 for w in raw_weps if "Range" not in " ".join(w.get("traits", [])))
-    if melee_count >= 2:
-        return False
+    # If not a shield build, two non-ranged melee entries imply dual-wielding both hands
+    if not explicit_shield_build:
+        non_ranged_count = sum(
+            1
+            for w in raw_weps
+            if "range " not in " ".join(str(t).lower() for t in (w.get("traits") or []))
+        )
+        if non_ranged_count >= 2:
+            return False
 
     if explicit_shield_build:
         return True
