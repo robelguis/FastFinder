@@ -3069,42 +3069,84 @@ function updateHeritageDropdown() {
       const root = document.getElementById('paizoPregenPrintRoot');
       if (!root || !data) return;
 
-      const fmtMod = (n) => {
-        const v = Number(n || 0);
-        return v >= 0 ? `+${v}` : `${v}`;
+      const txt = (id, fallback = '') => {
+        const el = document.getElementById(id);
+        const val = el ? (el.textContent || '').trim() : '';
+        return val || fallback;
       };
-      const mods = data.attribute_mods || data.modifiers || {};
-      const ancFull = data.heritage ? `${data.ancestry || 'Human'} (${data.heritage})` : (data.ancestry || 'Human');
-      const langs = Array.isArray(data.languages) && data.languages.length ? data.languages.join(', ') : 'Common';
-      const classDc = data.class_dc || (10 + (data.level || 1) + 2 + Math.max(Number(mods.str || 0), Number(mods.dex || 0), Number(mods.int || 0), Number(mods.wis || 0), Number(mods.cha || 0)));
+      const cleanRulesText = (raw) => String(raw || '')
+        .replace(/\$([^$]+)\$/g, '$1')
+        .replace(/\bActivate\s+f\s+Interact\b/gi, 'Activate (Interact)')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
 
-      // Strikes split into Melee vs Ranged
-      const strikes = Array.isArray(data.strikes) ? data.strikes : [];
+      const mods = data.attribute_mods || data.modifiers || {};
+      const fmtMod = (n) => {
+        const v = Number(n);
+        if (Number.isFinite(v)) return v >= 0 ? `+${v}` : `${v}`;
+        return '+0';
+      };
+
+      const strVal = txt('statStr', fmtMod(mods.str));
+      const dexVal = txt('statDex', fmtMod(mods.dex));
+      const conVal = txt('statCon', fmtMod(mods.con));
+      const intVal = txt('statInt', fmtMod(mods.int));
+      const wisVal = txt('statWis', fmtMod(mods.wis));
+      const chaVal = txt('statCha', fmtMod(mods.cha));
+
+      const hpVal = txt('vitalHp', String(data.max_hp || data.hp || '15'));
+      const acVal = txt('vitalAc', String(data.ac || '15'));
+      const fortVal = txt('vitalFort', fmtMod(data.saves?.fortitude ?? data.fortitude ?? 0));
+      const refVal = txt('vitalRef', fmtMod(data.saves?.reflex ?? data.reflex ?? 0));
+      const willVal = txt('vitalWill', fmtMod(data.saves?.will ?? data.will ?? 0));
+      const percVal = txt('vitalPerception', fmtMod(data.perception ?? 0));
+      const speedVal = txt('vitalSpeed', String(data.speed || '25 ft'));
+      const sensesVal = txt('vitalSenses', Array.isArray(data.senses) ? data.senses.join(', ') : String(data.senses || ''));
+
+      const charName = txt('sheetName', data.name || 'CHARACTER').toUpperCase();
+      const className = (data.class_name || txt('sheetClass', 'HERO')).toUpperCase();
+      const levelNum = String(data.level || txt('sheetLevel', '1'));
+      const ancFull = txt('sheetAncestry', data.heritage ? `${data.ancestry || 'Human'} (${data.heritage})` : (data.ancestry || 'Human')).toUpperCase();
+      const bgVal = txt('sheetBackground', data.background || '—').toUpperCase();
+
+      const langEls = Array.from(document.querySelectorAll('#characterLanguages span'));
+      const langs = langEls.length
+        ? langEls.map(el => el.textContent.trim()).filter(Boolean).join(', ')
+        : (Array.isArray(data.languages) && data.languages.length ? data.languages.join(', ') : 'Common');
+
+      const maxAttrMod = Math.max(
+        parseInt(strVal, 10) || 0,
+        parseInt(dexVal, 10) || 0,
+        parseInt(conVal, 10) || 0,
+        parseInt(intVal, 10) || 0,
+        parseInt(wisVal, 10) || 0,
+        parseInt(chaVal, 10) || 0
+      );
+      const classDc = data.class_dc || (10 + (parseInt(levelNum, 10) || 1) + 2 + maxAttrMod);
+
       const meleeStrikes = [];
       const rangedStrikes = [];
-      strikes.forEach(s => {
-        const traits = Array.isArray(s.traits) ? s.traits : [];
-        const traitStr = traits.join(', ');
-        const isRanged = /range|thrown|volley|reload/i.test(traitStr) || /bow|crossbow|sling|dart|javelin|pistol|musket|rifle/i.test(s.name || '');
-        const atk = Array.isArray(s.attack_bonuses) && s.attack_bonuses.length
-          ? `${fmtMod(s.attack_bonuses[0])} [${s.attack_bonuses.slice(1).map(fmtMod).join('/')}]`
-          : (s.attack_bonus !== undefined ? fmtMod(s.attack_bonus) : '+0');
-        const line = `<div class="pp-strike-line"><strong>&#9670; ${escapeHtml(s.name || 'Strike')}</strong> ${escapeHtml(atk)}${traitStr ? ` (${escapeHtml(traitStr)})` : ''}, ${escapeHtml(s.damage || '')}</div>`;
-        if (isRanged) rangedStrikes.push(line);
-        else meleeStrikes.push(line);
-      });
+      const strikeRows = Array.from(document.querySelectorAll('#strikesTbody tr'));
+      if (strikeRows.length) {
+        strikeRows.forEach(tr => {
+          const cells = Array.from(tr.querySelectorAll('td')).map(td => (td.textContent || '').trim());
+          if (!cells.length) return;
+          const wName = cells[0] || 'Strike';
+          const atk = cells[1] || '';
+          const dmg = cells[2] || '';
+          const traits = cells[3] || '';
+          const isRanged = /range|thrown|volley|reload/i.test(traits) || /bow|crossbow|sling|dart|javelin|pistol|musket|rifle/i.test(wName);
+          const line = `<div class="pp-strike-line"><strong>&#9670; ${escapeHtml(wName)}</strong> ${escapeHtml(atk)}${traits ? ` (${escapeHtml(traits)})` : ''}${dmg ? `, ${escapeHtml(dmg)}` : ''}</div>`;
+          if (isRanged) rangedStrikes.push(line);
+          else meleeStrikes.push(line);
+        });
+      }
 
-      // Feats & Abilities grouped like Paizo pregen
       const feats = Array.isArray(data.feats) ? data.feats : [];
-      const buckets = {
-        ancestry: [],
-        classFeats: [],
-        general: [],
-        skill: [],
-        abilities: []
-      };
+      const buckets = { ancestry: [], classFeats: [], general: [], skill: [], abilities: [] };
       feats.forEach(f => {
         const fname = typeof f === 'string' ? f : (f.name || '');
+        if (!fname) return;
         const ftype = String((f && (f.feat_type || f.category || f.type)) || '').toLowerCase();
         if (ftype.includes('ancestry') || ftype.includes('heritage')) buckets.ancestry.push(fname);
         else if (ftype.includes('skill')) buckets.skill.push(fname);
@@ -3113,12 +3155,10 @@ function updateHeritageDropdown() {
         else buckets.classFeats.push(fname);
       });
 
-      // Equipment Worn / Stowed / Wealth / Bulk
       const eq = data.equipment || {};
       const wornList = [];
       if (eq.armor) wornList.push(typeof eq.armor === 'string' ? eq.armor : (eq.armor.name || ''));
       if (eq.shield) wornList.push(typeof eq.shield === 'string' ? eq.shield : (eq.shield.name || ''));
-      strikes.forEach(s => { if (s.name) wornList.push(s.name); });
       const consumables = Array.isArray(eq.consumables) ? eq.consumables : [];
       consumables.forEach(c => {
         const cname = typeof c === 'string' ? c : (c.name || '');
@@ -3127,63 +3167,68 @@ function updateHeritageDropdown() {
       });
 
       const stowedList = (Array.isArray(eq.gear) ? eq.gear : []).map(g => {
-        if (typeof g === 'string') return g;
+        if (typeof g === 'string') return cleanRulesText(g);
         const qty = g.quantity && g.quantity > 1 ? ` (${g.quantity})` : '';
-        return `${g.name || g.item || ''}${qty}`;
+        return cleanRulesText(`${g.name || g.item || ''}${qty}`);
       }).filter(Boolean);
 
+      const moneyEls = Array.from(document.querySelectorAll('#moneyContainer span, #moneyContainer div'));
+      const moneyText = moneyEls.map(el => el.textContent.trim()).filter(Boolean).join(' • ');
       const wealthParts = [];
       if (eq.gp) wealthParts.push(`${eq.gp} gp`);
       if (eq.sp) wealthParts.push(`${eq.sp} sp`);
       if (eq.cp) wealthParts.push(`${eq.cp} cp`);
-      const wealthText = eq.wealth || (wealthParts.length ? wealthParts.join(', ') : '0 gp');
+      const wealthText = eq.wealth || moneyText || (wealthParts.length ? wealthParts.join(', ') : '0 gp');
 
-      // Skills 3-column Paizo grid
-      const skills = Array.isArray(data.skills) ? data.skills : [];
-      const rankDots = (rankRaw) => {
-        const r = String(rankRaw || '').toLowerCase();
-        if (r.startsWith('leg')) return '••••';
-        if (r.startsWith('mas')) return '•••';
-        if (r.startsWith('exp')) return '••';
-        if (r.startsWith('tra')) return '•';
-        return '';
-      };
-      const skillsHtml = skills.map(sk => {
-        const sname = sk.name || '';
-        const attr = (sk.attribute || sk.ability || '').toUpperCase().slice(0, 3);
-        const dots = rankDots(sk.proficiency || sk.rank);
-        return `<div class="pp-skill-cell">
-          <span class="pp-skill-name">${escapeHtml(sname)}${attr ? ` (${escapeHtml(attr)})` : ''}</span>
-          <span class="pp-skill-mod">${escapeHtml(fmtMod(sk.modifier ?? sk.bonus ?? 0))} <span class="pp-pips">${dots}</span></span>
-        </div>`;
-      }).join('');
+      let skillsHtml = '';
+      const skillRows = Array.from(document.querySelectorAll('#skillsContainer .skill-row, #skillsContainer > div'));
+      if (skillRows.length) {
+        skillsHtml = skillRows.map(row => {
+          const text = (row.textContent || '').replace(/\s+/g, ' ').trim();
+          const modMatch = text.match(/([+-]\d+)\s*$/);
+          const modStr = modMatch ? modMatch[1] : '+0';
+          const labelStr = modMatch ? text.slice(0, modMatch.index).trim() : text;
+          const rankEl = row.querySelector('[class*="rank"], [class*="prof"]');
+          const r = String(rankEl ? rankEl.textContent : text).toLowerCase();
+          let dots = '';
+          if (r.includes('legendary') || r.includes('••••')) dots = '••••';
+          else if (r.includes('master') || r.includes('•••')) dots = '•••';
+          else if (r.includes('expert') || r.includes('••')) dots = '••';
+          else if (r.includes('trained') || r.includes('•')) dots = '•';
+          return `<div class="pp-skill-cell">
+            <span class="pp-skill-name">${escapeHtml(labelStr)}</span>
+            <span class="pp-skill-mod">${escapeHtml(modStr)} <span class="pp-pips">${dots}</span></span>
+          </div>`;
+        }).join('');
+      }
 
-      // Page 2 Glossaries (Alphabetical Equipment + Alphabetical Feats & Abilities)
       const equipGlossary = [];
       if (eq.armor && typeof eq.armor === 'object' && eq.armor.description) {
-        equipGlossary.push({ name: eq.armor.name || 'Armor', text: eq.armor.description, consumable: false });
+        equipGlossary.push({ name: eq.armor.name || 'Armor', text: cleanRulesText(eq.armor.description), consumable: false });
       }
       if (eq.shield && typeof eq.shield === 'object' && eq.shield.description) {
-        equipGlossary.push({ name: eq.shield.name || 'Shield', text: eq.shield.description, consumable: false });
+        equipGlossary.push({ name: eq.shield.name || 'Shield', text: cleanRulesText(eq.shield.description), consumable: false });
       }
       consumables.forEach(c => {
         if (c && typeof c === 'object') {
-          equipGlossary.push({ name: c.name || 'Consumable', text: c.description || 'Consumable item.', consumable: true });
+          equipGlossary.push({ name: c.name || 'Consumable', text: cleanRulesText(c.description || 'Consumable item.'), consumable: true });
         }
       });
       (Array.isArray(eq.gear) ? eq.gear : []).forEach(g => {
         if (g && typeof g === 'object' && g.description) {
-          equipGlossary.push({ name: g.name || g.item || 'Gear', text: g.description, consumable: false });
+          equipGlossary.push({ name: g.name || g.item || 'Gear', text: cleanRulesText(g.description), consumable: false });
         }
       });
       equipGlossary.sort((a, b) => a.name.localeCompare(b.name));
 
       const featGlossary = feats
         .filter(f => f && typeof f === 'object' && f.name)
-        .map(f => ({ name: f.name, text: f.description || '' }))
+        .map(f => ({ name: f.name, text: cleanRulesText(f.description || '') }))
         .sort((a, b) => a.name.localeCompare(b.name));
 
-      const classSummary = data.class_description || `${data.class_name || 'Adventurer'} trained in signature combat and exploration techniques.`;
+      const classSummary = cleanRulesText(
+        data.class_description || `${className} trained in signature Pathfinder 2e combat and exploration techniques.`
+      );
 
       root.innerHTML = `
         <div class="pp-page">
@@ -3191,14 +3236,14 @@ function updateHeritageDropdown() {
             <div class="pp-top-banner">
               <div>
                 <div class="pp-brand">PATHFINDER</div>
-                <div class="pp-char-name">${escapeHtml(data.name || 'CHARACTER')}</div>
-                <div class="pp-class-lvl">${escapeHtml(data.class_name || '')} ${escapeHtml(String(data.level || 1))}</div>
+                <div class="pp-char-name">${escapeHtml(charName)}</div>
+                <div class="pp-class-lvl">${escapeHtml(className)} ${escapeHtml(levelNum)}</div>
               </div>
               <div class="pp-meta-grid">
                 <div class="pp-meta-cell"><span class="pp-meta-lbl">Ancestry</span><span class="pp-meta-val">${escapeHtml(ancFull)}</span></div>
-                <div class="pp-meta-cell"><span class="pp-meta-lbl">Background</span><span class="pp-meta-val">${escapeHtml(data.background || '—')}</span></div>
-                <div class="pp-meta-cell"><span class="pp-meta-lbl">Speed</span><span class="pp-meta-val">${escapeHtml(String(data.speed || '25 FEET'))}</span></div>
-                <div class="pp-meta-cell"><span class="pp-meta-lbl">Perception</span><span class="pp-meta-val">${escapeHtml(fmtMod(data.perception ?? 0))}</span></div>
+                <div class="pp-meta-cell"><span class="pp-meta-lbl">Background</span><span class="pp-meta-val">${escapeHtml(bgVal)}</span></div>
+                <div class="pp-meta-cell"><span class="pp-meta-lbl">Speed</span><span class="pp-meta-val">${escapeHtml(speedVal)}</span></div>
+                <div class="pp-meta-cell"><span class="pp-meta-lbl">Perception</span><span class="pp-meta-val">${escapeHtml(percVal)}</span></div>
                 <div class="pp-meta-cell"><span class="pp-meta-lbl">Languages</span><span class="pp-meta-val">${escapeHtml(langs)}</span></div>
                 <div class="pp-meta-cell"><span class="pp-meta-lbl">Class DC</span><span class="pp-meta-val">${escapeHtml(String(classDc))}</span></div>
               </div>
@@ -3207,26 +3252,26 @@ function updateHeritageDropdown() {
             <div class="pp-two-col">
               <div>
                 <div class="pp-attr-grid">
-                  <div class="pp-stat-box"><span class="pp-stat-lbl">Strength (STR)</span><span class="pp-stat-val">${fmtMod(mods.str)}</span></div>
-                  <div class="pp-stat-box"><span class="pp-stat-lbl">Dexterity (DEX)</span><span class="pp-stat-val">${fmtMod(mods.dex)}</span></div>
-                  <div class="pp-stat-box"><span class="pp-stat-lbl">Constitution (CON)</span><span class="pp-stat-val">${fmtMod(mods.con)}</span></div>
-                  <div class="pp-stat-box"><span class="pp-stat-lbl">Intelligence (INT)</span><span class="pp-stat-val">${fmtMod(mods.int)}</span></div>
-                  <div class="pp-stat-box"><span class="pp-stat-lbl">Wisdom (WIS)</span><span class="pp-stat-val">${fmtMod(mods.wis)}</span></div>
-                  <div class="pp-stat-box"><span class="pp-stat-lbl">Charisma (CHA)</span><span class="pp-stat-val">${fmtMod(mods.cha)}</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Strength (STR)</span><span class="pp-stat-val">${escapeHtml(strVal)}</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Dexterity (DEX)</span><span class="pp-stat-val">${escapeHtml(dexVal)}</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Constitution (CON)</span><span class="pp-stat-val">${escapeHtml(conVal)}</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Intelligence (INT)</span><span class="pp-stat-val">${escapeHtml(intVal)}</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Wisdom (WIS)</span><span class="pp-stat-val">${escapeHtml(wisVal)}</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Charisma (CHA)</span><span class="pp-stat-val">${escapeHtml(chaVal)}</span></div>
                 </div>
 
                 <div class="pp-sec-hdr">Defenses</div>
                 <div class="pp-def-row">
                   <div class="pp-stat-box"><span class="pp-stat-lbl">Current HP</span><span class="pp-stat-val">&nbsp;</span></div>
-                  <div class="pp-stat-box"><span class="pp-stat-lbl">Max Hit Points</span><span class="pp-stat-val">${escapeHtml(String(data.max_hp || data.hp || 15))}</span></div>
-                  <div class="pp-stat-box"><span class="pp-stat-lbl">Armor Class</span><span class="pp-stat-val">${escapeHtml(String(data.ac || 15))}</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Max Hit Points</span><span class="pp-stat-val">${escapeHtml(hpVal)}</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Armor Class</span><span class="pp-stat-val">${escapeHtml(acVal)}</span></div>
                 </div>
                 <div class="pp-def-row">
-                  <div class="pp-stat-box"><span class="pp-stat-lbl">Fortitude</span><span class="pp-stat-val">${fmtMod(data.saves?.fortitude ?? data.fortitude ?? 0)}</span></div>
-                  <div class="pp-stat-box"><span class="pp-stat-lbl">Reflex</span><span class="pp-stat-val">${fmtMod(data.saves?.reflex ?? data.reflex ?? 0)}</span></div>
-                  <div class="pp-stat-box"><span class="pp-stat-lbl">Will</span><span class="pp-stat-val">${fmtMod(data.saves?.will ?? data.will ?? 0)}</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Fortitude</span><span class="pp-stat-val">${escapeHtml(fortVal)}</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Reflex</span><span class="pp-stat-val">${escapeHtml(refVal)}</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Will</span><span class="pp-stat-val">${escapeHtml(willVal)}</span></div>
                 </div>
-                ${data.senses ? `<div class="pp-note">Senses: ${escapeHtml(Array.isArray(data.senses) ? data.senses.join(', ') : String(data.senses))}</div>` : ''}
+                ${sensesVal ? `<div class="pp-note">Senses: ${escapeHtml(sensesVal)}</div>` : ''}
 
                 <div class="pp-sec-hdr">Strikes</div>
                 ${meleeStrikes.length ? `<div class="pp-subhdr">Melee</div>${meleeStrikes.join('')}` : ''}
@@ -3246,7 +3291,7 @@ function updateHeritageDropdown() {
               <div>
                 <div class="pp-sec-hdr">Equipment</div>
                 <table class="pp-kv-table" style="margin-bottom:5px;">
-                  <tr><td class="pp-kv-key">Bulk</td><td>${escapeHtml(String(eq.bulk_summary || `Maximum: ${5 + Number(mods.str || 0)} Bulk`))}</td></tr>
+                  <tr><td class="pp-kv-key">Bulk</td><td>${escapeHtml(String(eq.bulk_summary || `Maximum: ${5 + (parseInt(strVal, 10) || 0)} Bulk`))}</td></tr>
                   <tr><td class="pp-kv-key">Worn</td><td>${escapeHtml(wornList.filter(Boolean).join(', ') || '—')}</td></tr>
                   <tr><td class="pp-kv-key">Stowed</td><td>${escapeHtml(stowedList.join(', ') || '—')}</td></tr>
                   <tr><td class="pp-kv-key">Wealth</td><td>${escapeHtml(wealthText)}</td></tr>
@@ -3256,7 +3301,7 @@ function updateHeritageDropdown() {
                 <div class="pp-skills-grid">${skillsHtml}</div>
                 <div class="pp-note" style="margin-top:3px;">&bull; = Trained &nbsp; &bull;&bull; = Expert &nbsp; &bull;&bull;&bull; = Master &nbsp; &bull;&bull;&bull;&bull; = Legendary</div>
 
-                <div class="pp-sec-hdr">What Is a ${escapeHtml(data.class_name || 'Hero')}?</div>
+                <div class="pp-sec-hdr">What Is a ${escapeHtml(className)}?</div>
                 <div style="font-size:7.6pt; line-height:1.25;">${escapeHtml(classSummary)}</div>
               </div>
             </div>
@@ -3272,8 +3317,8 @@ function updateHeritageDropdown() {
           <div>
             <div class="pp-top-banner">
               <div>
-                <div class="pp-char-name">${escapeHtml(data.name || 'CHARACTER')}</div>
-                <div class="pp-class-lvl">${escapeHtml(data.class_name || '')} ${escapeHtml(String(data.level || 1))}</div>
+                <div class="pp-char-name">${escapeHtml(charName)}</div>
+                <div class="pp-class-lvl">${escapeHtml(className)} ${escapeHtml(levelNum)}</div>
               </div>
               <div style="text-align:right;">
                 <div class="pp-brand" style="font-size:11pt;">PATHFINDER</div>
@@ -3283,7 +3328,7 @@ function updateHeritageDropdown() {
             <div class="pp-two-col">
               <div>
                 <div class="pp-sec-hdr">Equipment</div>
-                <div class="pp-note">The following rules apply to ${escapeHtml(data.name || 'the character')}'s equipment.</div>
+                <div class="pp-note">The following rules apply to ${escapeHtml(charName)}'s equipment.</div>
                 ${equipGlossary.map(item => `
                   <div class="pp-glossary-entry">
                     ${item.consumable ? '&#9744; ' : ''}<strong>${escapeHtml(item.name)}</strong> ${escapeHtml(item.text)}
@@ -3293,7 +3338,7 @@ function updateHeritageDropdown() {
 
               <div>
                 <div class="pp-sec-hdr">Feats and Abilities</div>
-                <div class="pp-note">${escapeHtml(data.name || 'The character')}'s feats and abilities are described below.</div>
+                <div class="pp-note">${escapeHtml(charName)}'s feats and abilities are described below.</div>
                 ${featGlossary.map(f => `
                   <div class="pp-glossary-entry">
                     <strong>${escapeHtml(f.name)}</strong> ${escapeHtml(f.text)}
@@ -3310,7 +3355,6 @@ function updateHeritageDropdown() {
         </div>
       `;
     }
-
 </script>
 </body>
 </html>
