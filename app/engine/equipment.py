@@ -534,15 +534,23 @@ def select_class_weapons(
         ranged_backup = random.choice(ranged_pool)
         return [main_hand, off_hand, ranged_backup]
 
+    def _is_ranged_entry(w: Dict[str, Any]) -> bool:
+        tr_low = " ".join(str(t).lower() for t in (w.get("traits") or []))
+        nm_low = str(w.get("name", "")).lower()
+        return "range " in tr_low or any(
+            k in nm_low for k in ("bow", "crossbow", "sling", "pistol", "musket", "rifle", "blunderbuss", "blowgun", "dart")
+        )
+
     primary_wep = random.choice(eligible_primary)
-    # Keep secondary backup distinct (prefer ranged backup if primary is melee, or 1H melee if primary is ranged)
-    primary_is_ranged = "Range" in " ".join(primary_wep.get("traits", []))
+    # Keep secondary backup distinct: ranged backup when primary is melee, or melee backup when primary is ranged
+    primary_is_ranged = _is_ranged_entry(primary_wep)
     if primary_is_ranged:
-        melee_backups = [w for w in eligible_secondary if "Range" not in " ".join(w.get("traits", [])) and w.get("name") != primary_wep.get("name")]
-        backup_candidates = melee_backups or [w for w in eligible_secondary if w.get("name") != primary_wep.get("name")]
+        melee_backups = [w for w in eligible_secondary if not _is_ranged_entry(w) and w.get("name") != primary_wep.get("name")]
+        backup_candidates = melee_backups or [w for w in (SIMPLE_MELEE + MARTIAL_ONE_HANDED) if w.get("name") != primary_wep.get("name")]
     else:
-        ranged_backups = [w for w in eligible_secondary if "Range" in " ".join(w.get("traits", [])) and w.get("name") != primary_wep.get("name")]
-        backup_candidates = ranged_backups or [w for w in eligible_secondary if w.get("name") != primary_wep.get("name")]
+        ranged_backups = [w for w in eligible_secondary if _is_ranged_entry(w) and w.get("name") != primary_wep.get("name")]
+        fallback_ranged = [w for w in (MARTIAL_RANGED + SIMPLE_RANGED) if _is_ranged_entry(w) and w.get("name") != primary_wep.get("name")]
+        backup_candidates = ranged_backups or fallback_ranged
 
     secondary_wep = random.choice(backup_candidates) if backup_candidates else random.choice(eligible_secondary)
     return [primary_wep, secondary_wep]
