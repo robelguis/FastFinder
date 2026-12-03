@@ -366,6 +366,29 @@ def select_deity(
 
         score = 1.0
 
+        # Sanctification alignment (Holy vs Unholy causes/doctrines)
+        sanct_raw = str(d.get("sanctification") or "").strip().lower()
+        wants_unholy = any(k in f"{sub_low} {concept_low}" for k in ("unholy", "antipaladin", "desecrator", "tyrant", "iniquity"))
+        wants_holy = (not wants_unholy) and any(k in f"{sub_low} {concept_low}" for k in ("holy", "paladin", "redeemer", "liberator", "grandeur"))
+        if wants_unholy:
+            if "must holy" in sanct_raw or ("holy" in sanct_raw and "unholy" not in sanct_raw):
+                score -= 500.0
+            elif "must unholy" in sanct_raw:
+                score += 45.0
+            elif "unholy" in sanct_raw:
+                score += 25.0
+            elif sanct_raw in ("", "none", "no"):
+                score -= 60.0
+        elif wants_holy:
+            if "must unholy" in sanct_raw or ("unholy" in sanct_raw and "holy" not in sanct_raw):
+                score -= 500.0
+            elif "must holy" in sanct_raw:
+                score += 45.0
+            elif "holy" in sanct_raw:
+                score += 25.0
+            elif sanct_raw in ("", "none", "no"):
+                score -= 60.0
+
         # Selected domain is a primary driver when specified
         if clean_domain:
             if clean_domain in prim_low:
@@ -389,10 +412,11 @@ def select_deity(
 
         # Favored weapon alignment with concept text & class weapon proficiency fit
         fav_wep = str(d.get("favored_weapon") or "").strip().lower()
-        norm_concept = re.sub(r"[\s\-]+", "", concept_low) if concept_low else ""
+        eff_concept = re.sub(r"\b(?:giant|great|huge|massive)\s+hammer\b", "maul", concept_low) if concept_low else ""
+        norm_concept = re.sub(r"[\s\-]+", "", eff_concept) if eff_concept else ""
         norm_wep = re.sub(r"[\s\-]+", "", fav_wep) if fav_wep else ""
         explicit_wep_match = bool(
-            fav_wep and concept_low and (fav_wep in concept_low or (len(norm_wep) >= 4 and norm_wep in norm_concept))
+            fav_wep and eff_concept and (fav_wep in eff_concept or (len(norm_wep) >= 4 and norm_wep in norm_concept))
         )
         if explicit_wep_match:
             score += 65.0
