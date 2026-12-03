@@ -551,33 +551,226 @@
       cursor: pointer;
     }
 
-    @media print {
-      @page { size: letter portrait; margin: 0.35in; }
-      body { background: #ffffff !important; padding: 0 !important; }
-      .container { max-width: 100% !important; margin: 0 !important; }
-      header, .controls, .controls-wrapper, .level-controls, .btn-levelup, .action-buttons-group { display: none !important; }
-      .pf2e-sheet { border: 2px solid #000000 !important; box-shadow: none !important; padding: 0 !important; }
-      .sheet-box { page-break-inside: avoid; }
-      .sheet-box-title { background: #000000 !important; color: #ffffff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      .w-map, .w-dmg { color: #000000 !important; white-space: nowrap; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
-      .strikes-table th, .strikes-table td { word-break: normal; overflow-wrap: anywhere; }
-      .w-traits { line-height: 1.25; }
-      .spells-scroll-container { max-height: none !important; overflow: visible !important; }
-      .slot-checkbox { appearance: none; -webkit-appearance: none; border: 1.5px solid #000000; border-radius: 2px; }
-      .gear-screen-view, .gear-tooltip { display: none !important; }
-      .gear-print-list { display: block !important; }
+    .paizo-pregen-print-root { display: none; }
 
-      input, select, textarea, .select-level-picker {
-        border: none !important;
-        background: transparent !important;
-        background-color: transparent !important;
-        appearance: none !important;
-        -webkit-appearance: none !important;
-        -moz-appearance: none !important;
-        box-shadow: none !important;
-        color: #000000 !important;
+    @media print {
+      @page { size: letter portrait; margin: 0.32in; }
+      body { background: #ffffff !important; color: #000000 !important; padding: 0 !important; margin: 0 !important; font-family: "Georgia", "Times New Roman", serif; }
+      .container, header, .controls, .controls-wrapper, .level-controls, .btn-levelup, .action-buttons-group, .pf2e-sheet { display: none !important; }
+
+      .paizo-pregen-print-root {
+        display: block !important;
+        width: 100%;
+        color: #111111;
+        font-size: 8.2pt;
+        line-height: 1.24;
       }
-      select::-ms-expand { display: none; }
+      .pp-page {
+        page-break-after: always;
+        break-after: page;
+        border: 1.5pt solid #1c1917;
+        padding: 0.14in 0.16in;
+        box-sizing: border-box;
+        min-height: 10.1in;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .pp-page:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+      .pp-top-banner {
+        display: grid;
+        grid-template-columns: 1.45fr 1fr;
+        gap: 8px;
+        border-bottom: 2pt solid #5c1916;
+        padding-bottom: 5px;
+        margin-bottom: 6px;
+        align-items: end;
+      }
+      .pp-brand {
+        font-family: sans-serif;
+        font-size: 7.5pt;
+        font-weight: 900;
+        letter-spacing: 0.18em;
+        color: #5c1916;
+        text-transform: uppercase;
+      }
+      .pp-char-name {
+        font-family: sans-serif;
+        font-size: 18pt;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        line-height: 1.02;
+        color: #111111;
+      }
+      .pp-class-lvl {
+        font-family: sans-serif;
+        font-size: 10pt;
+        font-weight: 800;
+        text-transform: uppercase;
+        color: #5c1916;
+      }
+      .pp-meta-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 3px 8px;
+        font-size: 7.6pt;
+      }
+      .pp-meta-cell {
+        border-bottom: 0.75pt solid #a8a29e;
+        padding-bottom: 1px;
+      }
+      .pp-meta-lbl {
+        font-family: sans-serif;
+        font-size: 6.2pt;
+        font-weight: 800;
+        text-transform: uppercase;
+        color: #5c1916;
+        display: block;
+      }
+      .pp-meta-val {
+        font-weight: 700;
+        text-transform: uppercase;
+      }
+      .pp-two-col {
+        display: grid;
+        grid-template-columns: 1fr 1.05fr;
+        gap: 10px;
+        flex: 1;
+      }
+      .pp-sec-hdr {
+        font-family: sans-serif;
+        font-size: 8.5pt;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        background: #5c1916 !important;
+        color: #ffffff !important;
+        padding: 2px 6px;
+        margin: 5px 0 4px;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .pp-sec-hdr:first-child { margin-top: 0; }
+      .pp-attr-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+        margin-bottom: 5px;
+      }
+      .pp-stat-box {
+        border: 1pt solid #44403c;
+        text-align: center;
+        padding: 2px 3px;
+        background: #fafaf9 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .pp-stat-lbl {
+        font-family: sans-serif;
+        font-size: 6pt;
+        font-weight: 800;
+        text-transform: uppercase;
+        color: #57534e;
+        display: block;
+      }
+      .pp-stat-val {
+        font-family: sans-serif;
+        font-size: 11pt;
+        font-weight: 900;
+      }
+      .pp-def-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+        margin-bottom: 4px;
+      }
+      .pp-note {
+        font-size: 7.2pt;
+        font-style: italic;
+        color: #292524;
+        margin-bottom: 4px;
+      }
+      .pp-subhdr {
+        font-family: sans-serif;
+        font-size: 7pt;
+        font-weight: 900;
+        text-transform: uppercase;
+        color: #5c1916;
+        border-bottom: 0.75pt solid #d6d3d1;
+        margin: 3px 0 2px;
+      }
+      .pp-strike-line {
+        margin-bottom: 3px;
+        font-size: 7.8pt;
+      }
+      .pp-kv-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 7.6pt;
+      }
+      .pp-kv-table td {
+        padding: 2.5px 3px;
+        border-bottom: 0.5pt solid #d6d3d1;
+        vertical-align: top;
+      }
+      .pp-kv-key {
+        font-family: sans-serif;
+        font-size: 6.5pt;
+        font-weight: 800;
+        text-transform: uppercase;
+        color: #5c1916;
+        width: 31%;
+      }
+      .pp-skills-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 3px 5px;
+      }
+      .pp-skill-cell {
+        border-bottom: 0.5pt solid #d6d3d1;
+        padding: 1.5px 2px;
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        font-size: 7pt;
+      }
+      .pp-skill-name {
+        font-family: sans-serif;
+        font-weight: 700;
+        font-size: 6.3pt;
+        text-transform: uppercase;
+      }
+      .pp-skill-mod {
+        font-family: sans-serif;
+        font-weight: 900;
+        font-size: 7.5pt;
+        white-space: nowrap;
+      }
+      .pp-pips {
+        font-size: 6.5pt;
+        letter-spacing: 0.5px;
+        color: #5c1916;
+      }
+      .pp-glossary-entry {
+        margin-bottom: 4.5px;
+        font-size: 7.5pt;
+        line-height: 1.22;
+        break-inside: avoid;
+      }
+      .pp-footer {
+        border-top: 0.75pt solid #a8a29e;
+        padding-top: 3px;
+        margin-top: 6px;
+        display: flex;
+        justify-content: space-between;
+        font-family: sans-serif;
+        font-size: 6.5pt;
+        color: #57534e;
+      }
     }
   </style>
 </head>
@@ -916,6 +1109,8 @@
       </div>
     </div>
   </div>
+
+  <div class="paizo-pregen-print-root" id="paizoPregenPrintRoot" aria-hidden="true"></div>
 
   <script>
     let currentCharacterData = null;
@@ -1525,6 +1720,9 @@ function updateHeritageDropdown() {
       if (typeof window.__requestCharacterPortrait === "function") window.__requestCharacterPortrait(data);
       window.currentCharacterData = data;
       currentCharacterData = data;
+      if (typeof renderPaizoPregenPrintView === "function") {
+        renderPaizoPregenPrintView(data);
+      }
       const currentLevel = data.level || 1;
       
       const displayName = (data.name && data.name !== "—" && data.name.trim() !== "") 
@@ -2867,6 +3065,252 @@ function updateHeritageDropdown() {
     reader.readAsDataURL(file);
   });
 })();
+    function renderPaizoPregenPrintView(data) {
+      const root = document.getElementById('paizoPregenPrintRoot');
+      if (!root || !data) return;
+
+      const fmtMod = (n) => {
+        const v = Number(n || 0);
+        return v >= 0 ? `+${v}` : `${v}`;
+      };
+      const mods = data.attribute_mods || data.modifiers || {};
+      const ancFull = data.heritage ? `${data.ancestry || 'Human'} (${data.heritage})` : (data.ancestry || 'Human');
+      const langs = Array.isArray(data.languages) && data.languages.length ? data.languages.join(', ') : 'Common';
+      const classDc = data.class_dc || (10 + (data.level || 1) + 2 + Math.max(Number(mods.str || 0), Number(mods.dex || 0), Number(mods.int || 0), Number(mods.wis || 0), Number(mods.cha || 0)));
+
+      // Strikes split into Melee vs Ranged
+      const strikes = Array.isArray(data.strikes) ? data.strikes : [];
+      const meleeStrikes = [];
+      const rangedStrikes = [];
+      strikes.forEach(s => {
+        const traits = Array.isArray(s.traits) ? s.traits : [];
+        const traitStr = traits.join(', ');
+        const isRanged = /range|thrown|volley|reload/i.test(traitStr) || /bow|crossbow|sling|dart|javelin|pistol|musket|rifle/i.test(s.name || '');
+        const atk = Array.isArray(s.attack_bonuses) && s.attack_bonuses.length
+          ? `${fmtMod(s.attack_bonuses[0])} [${s.attack_bonuses.slice(1).map(fmtMod).join('/')}]`
+          : (s.attack_bonus !== undefined ? fmtMod(s.attack_bonus) : '+0');
+        const line = `<div class="pp-strike-line"><strong>&#9670; ${escapeHtml(s.name || 'Strike')}</strong> ${escapeHtml(atk)}${traitStr ? ` (${escapeHtml(traitStr)})` : ''}, ${escapeHtml(s.damage || '')}</div>`;
+        if (isRanged) rangedStrikes.push(line);
+        else meleeStrikes.push(line);
+      });
+
+      // Feats & Abilities grouped like Paizo pregen
+      const feats = Array.isArray(data.feats) ? data.feats : [];
+      const buckets = {
+        ancestry: [],
+        classFeats: [],
+        general: [],
+        skill: [],
+        abilities: []
+      };
+      feats.forEach(f => {
+        const fname = typeof f === 'string' ? f : (f.name || '');
+        const ftype = String((f && (f.feat_type || f.category || f.type)) || '').toLowerCase();
+        if (ftype.includes('ancestry') || ftype.includes('heritage')) buckets.ancestry.push(fname);
+        else if (ftype.includes('skill')) buckets.skill.push(fname);
+        else if (ftype.includes('general')) buckets.general.push(fname);
+        else if (ftype.includes('feature') || ftype.includes('ability') || ftype.includes('subclass')) buckets.abilities.push(fname);
+        else buckets.classFeats.push(fname);
+      });
+
+      // Equipment Worn / Stowed / Wealth / Bulk
+      const eq = data.equipment || {};
+      const wornList = [];
+      if (eq.armor) wornList.push(typeof eq.armor === 'string' ? eq.armor : (eq.armor.name || ''));
+      if (eq.shield) wornList.push(typeof eq.shield === 'string' ? eq.shield : (eq.shield.name || ''));
+      strikes.forEach(s => { if (s.name) wornList.push(s.name); });
+      const consumables = Array.isArray(eq.consumables) ? eq.consumables : [];
+      consumables.forEach(c => {
+        const cname = typeof c === 'string' ? c : (c.name || '');
+        const qty = (c && c.quantity > 1) ? ` (${c.quantity})` : '';
+        if (cname) wornList.push(`${cname}${qty}`);
+      });
+
+      const stowedList = (Array.isArray(eq.gear) ? eq.gear : []).map(g => {
+        if (typeof g === 'string') return g;
+        const qty = g.quantity && g.quantity > 1 ? ` (${g.quantity})` : '';
+        return `${g.name || g.item || ''}${qty}`;
+      }).filter(Boolean);
+
+      const wealthParts = [];
+      if (eq.gp) wealthParts.push(`${eq.gp} gp`);
+      if (eq.sp) wealthParts.push(`${eq.sp} sp`);
+      if (eq.cp) wealthParts.push(`${eq.cp} cp`);
+      const wealthText = eq.wealth || (wealthParts.length ? wealthParts.join(', ') : '0 gp');
+
+      // Skills 3-column Paizo grid
+      const skills = Array.isArray(data.skills) ? data.skills : [];
+      const rankDots = (rankRaw) => {
+        const r = String(rankRaw || '').toLowerCase();
+        if (r.startsWith('leg')) return '••••';
+        if (r.startsWith('mas')) return '•••';
+        if (r.startsWith('exp')) return '••';
+        if (r.startsWith('tra')) return '•';
+        return '';
+      };
+      const skillsHtml = skills.map(sk => {
+        const sname = sk.name || '';
+        const attr = (sk.attribute || sk.ability || '').toUpperCase().slice(0, 3);
+        const dots = rankDots(sk.proficiency || sk.rank);
+        return `<div class="pp-skill-cell">
+          <span class="pp-skill-name">${escapeHtml(sname)}${attr ? ` (${escapeHtml(attr)})` : ''}</span>
+          <span class="pp-skill-mod">${escapeHtml(fmtMod(sk.modifier ?? sk.bonus ?? 0))} <span class="pp-pips">${dots}</span></span>
+        </div>`;
+      }).join('');
+
+      // Page 2 Glossaries (Alphabetical Equipment + Alphabetical Feats & Abilities)
+      const equipGlossary = [];
+      if (eq.armor && typeof eq.armor === 'object' && eq.armor.description) {
+        equipGlossary.push({ name: eq.armor.name || 'Armor', text: eq.armor.description, consumable: false });
+      }
+      if (eq.shield && typeof eq.shield === 'object' && eq.shield.description) {
+        equipGlossary.push({ name: eq.shield.name || 'Shield', text: eq.shield.description, consumable: false });
+      }
+      consumables.forEach(c => {
+        if (c && typeof c === 'object') {
+          equipGlossary.push({ name: c.name || 'Consumable', text: c.description || 'Consumable item.', consumable: true });
+        }
+      });
+      (Array.isArray(eq.gear) ? eq.gear : []).forEach(g => {
+        if (g && typeof g === 'object' && g.description) {
+          equipGlossary.push({ name: g.name || g.item || 'Gear', text: g.description, consumable: false });
+        }
+      });
+      equipGlossary.sort((a, b) => a.name.localeCompare(b.name));
+
+      const featGlossary = feats
+        .filter(f => f && typeof f === 'object' && f.name)
+        .map(f => ({ name: f.name, text: f.description || '' }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+
+      const classSummary = data.class_description || `${data.class_name || 'Adventurer'} trained in signature combat and exploration techniques.`;
+
+      root.innerHTML = `
+        <div class="pp-page">
+          <div>
+            <div class="pp-top-banner">
+              <div>
+                <div class="pp-brand">PATHFINDER</div>
+                <div class="pp-char-name">${escapeHtml(data.name || 'CHARACTER')}</div>
+                <div class="pp-class-lvl">${escapeHtml(data.class_name || '')} ${escapeHtml(String(data.level || 1))}</div>
+              </div>
+              <div class="pp-meta-grid">
+                <div class="pp-meta-cell"><span class="pp-meta-lbl">Ancestry</span><span class="pp-meta-val">${escapeHtml(ancFull)}</span></div>
+                <div class="pp-meta-cell"><span class="pp-meta-lbl">Background</span><span class="pp-meta-val">${escapeHtml(data.background || '—')}</span></div>
+                <div class="pp-meta-cell"><span class="pp-meta-lbl">Speed</span><span class="pp-meta-val">${escapeHtml(String(data.speed || '25 FEET'))}</span></div>
+                <div class="pp-meta-cell"><span class="pp-meta-lbl">Perception</span><span class="pp-meta-val">${escapeHtml(fmtMod(data.perception ?? 0))}</span></div>
+                <div class="pp-meta-cell"><span class="pp-meta-lbl">Languages</span><span class="pp-meta-val">${escapeHtml(langs)}</span></div>
+                <div class="pp-meta-cell"><span class="pp-meta-lbl">Class DC</span><span class="pp-meta-val">${escapeHtml(String(classDc))}</span></div>
+              </div>
+            </div>
+
+            <div class="pp-two-col">
+              <div>
+                <div class="pp-attr-grid">
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Strength (STR)</span><span class="pp-stat-val">${fmtMod(mods.str)}</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Dexterity (DEX)</span><span class="pp-stat-val">${fmtMod(mods.dex)}</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Constitution (CON)</span><span class="pp-stat-val">${fmtMod(mods.con)}</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Intelligence (INT)</span><span class="pp-stat-val">${fmtMod(mods.int)}</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Wisdom (WIS)</span><span class="pp-stat-val">${fmtMod(mods.wis)}</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Charisma (CHA)</span><span class="pp-stat-val">${fmtMod(mods.cha)}</span></div>
+                </div>
+
+                <div class="pp-sec-hdr">Defenses</div>
+                <div class="pp-def-row">
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Current HP</span><span class="pp-stat-val">&nbsp;</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Max Hit Points</span><span class="pp-stat-val">${escapeHtml(String(data.max_hp || data.hp || 15))}</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Armor Class</span><span class="pp-stat-val">${escapeHtml(String(data.ac || 15))}</span></div>
+                </div>
+                <div class="pp-def-row">
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Fortitude</span><span class="pp-stat-val">${fmtMod(data.saves?.fortitude ?? data.fortitude ?? 0)}</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Reflex</span><span class="pp-stat-val">${fmtMod(data.saves?.reflex ?? data.reflex ?? 0)}</span></div>
+                  <div class="pp-stat-box"><span class="pp-stat-lbl">Will</span><span class="pp-stat-val">${fmtMod(data.saves?.will ?? data.will ?? 0)}</span></div>
+                </div>
+                ${data.senses ? `<div class="pp-note">Senses: ${escapeHtml(Array.isArray(data.senses) ? data.senses.join(', ') : String(data.senses))}</div>` : ''}
+
+                <div class="pp-sec-hdr">Strikes</div>
+                ${meleeStrikes.length ? `<div class="pp-subhdr">Melee</div>${meleeStrikes.join('')}` : ''}
+                ${rangedStrikes.length ? `<div class="pp-subhdr">Ranged</div>${rangedStrikes.join('')}` : ''}
+
+                <div class="pp-sec-hdr">Feats and Abilities</div>
+                <table class="pp-kv-table">
+                  <tr><td class="pp-kv-key">Ancestry Abilities</td><td>${escapeHtml(buckets.ancestry.join(', ') || '—')}</td></tr>
+                  <tr><td class="pp-kv-key">Class Feats</td><td>${escapeHtml(buckets.classFeats.join(', ') || '—')}</td></tr>
+                  <tr><td class="pp-kv-key">General Feats</td><td>${escapeHtml(buckets.general.join(', ') || '—')}</td></tr>
+                  <tr><td class="pp-kv-key">Skill Feats</td><td>${escapeHtml(buckets.skill.join(', ') || '—')}</td></tr>
+                  <tr><td class="pp-kv-key">Class Abilities</td><td>${escapeHtml(buckets.abilities.join(', ') || (data.subclass || '—'))}</td></tr>
+                </table>
+                <div class="pp-note" style="margin-top:3px;">* Abilities with an asterisk have already been calculated into this character's statistics.</div>
+              </div>
+
+              <div>
+                <div class="pp-sec-hdr">Equipment</div>
+                <table class="pp-kv-table" style="margin-bottom:5px;">
+                  <tr><td class="pp-kv-key">Bulk</td><td>${escapeHtml(String(eq.bulk_summary || `Maximum: ${5 + Number(mods.str || 0)} Bulk`))}</td></tr>
+                  <tr><td class="pp-kv-key">Worn</td><td>${escapeHtml(wornList.filter(Boolean).join(', ') || '—')}</td></tr>
+                  <tr><td class="pp-kv-key">Stowed</td><td>${escapeHtml(stowedList.join(', ') || '—')}</td></tr>
+                  <tr><td class="pp-kv-key">Wealth</td><td>${escapeHtml(wealthText)}</td></tr>
+                </table>
+
+                <div class="pp-sec-hdr">Skills</div>
+                <div class="pp-skills-grid">${skillsHtml}</div>
+                <div class="pp-note" style="margin-top:3px;">&bull; = Trained &nbsp; &bull;&bull; = Expert &nbsp; &bull;&bull;&bull; = Master &nbsp; &bull;&bull;&bull;&bull; = Legendary</div>
+
+                <div class="pp-sec-hdr">What Is a ${escapeHtml(data.class_name || 'Hero')}?</div>
+                <div style="font-size:7.6pt; line-height:1.25;">${escapeHtml(classSummary)}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pp-footer">
+            <span>&#9670; Single Action &nbsp; &#9670;&#9670; Two Actions &nbsp; &#9670;&#9670;&#9670; Three Actions &nbsp; &#8634; Reaction &nbsp; &#9671; Free Action</span>
+            <span>FastFinder PF2e Remaster Pregen Format</span>
+          </div>
+        </div>
+
+        <div class="pp-page">
+          <div>
+            <div class="pp-top-banner">
+              <div>
+                <div class="pp-char-name">${escapeHtml(data.name || 'CHARACTER')}</div>
+                <div class="pp-class-lvl">${escapeHtml(data.class_name || '')} ${escapeHtml(String(data.level || 1))}</div>
+              </div>
+              <div style="text-align:right;">
+                <div class="pp-brand" style="font-size:11pt;">PATHFINDER</div>
+              </div>
+            </div>
+
+            <div class="pp-two-col">
+              <div>
+                <div class="pp-sec-hdr">Equipment</div>
+                <div class="pp-note">The following rules apply to ${escapeHtml(data.name || 'the character')}'s equipment.</div>
+                ${equipGlossary.map(item => `
+                  <div class="pp-glossary-entry">
+                    ${item.consumable ? '&#9744; ' : ''}<strong>${escapeHtml(item.name)}</strong> ${escapeHtml(item.text)}
+                  </div>
+                `).join('') || '<div class="pp-note">Standard adventuring gear and weapons.</div>'}
+              </div>
+
+              <div>
+                <div class="pp-sec-hdr">Feats and Abilities</div>
+                <div class="pp-note">${escapeHtml(data.name || 'The character')}'s feats and abilities are described below.</div>
+                ${featGlossary.map(f => `
+                  <div class="pp-glossary-entry">
+                    <strong>${escapeHtml(f.name)}</strong> ${escapeHtml(f.text)}
+                  </div>
+                `).join('') || '<div class="pp-note">No additional feat descriptions.</div>'}
+              </div>
+            </div>
+          </div>
+
+          <div class="pp-footer">
+            <span>Numbers shown with + are added to a d20 roll.</span>
+            <span>FastFinder PF2e Remaster Pregen Format &bull; Page 2</span>
+          </div>
+        </div>
+      `;
+    }
+
 </script>
 </body>
 </html>
