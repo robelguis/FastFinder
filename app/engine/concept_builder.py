@@ -413,12 +413,6 @@ USER CONCEPT: "{concept_text}"
                     k: v for k, v in self.archetype_map.items() if k not in self.class_map
                 }
                 spec.archetype = self._match_longest_phrase(text_lower, non_class_archs)
-            else:
-                # Check non-class archetype names directly (e.g., Beastmaster, Familiar Master, Sentinel, Medic)
-                non_class_archs = {
-                    k: v for k, v in self.archetype_map.items() if k not in self.class_map
-                }
-                spec.archetype = self._match_longest_phrase(text_lower, non_class_archs)
 
         # Avoid setting archetype equal to primary class
         if spec.archetype and spec.character_class and spec.archetype.lower() == spec.character_class.lower():
