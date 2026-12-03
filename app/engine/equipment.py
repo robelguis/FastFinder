@@ -751,8 +751,8 @@ def resolve_equipment(
             feats=feats,
         )
 
-    # Directive: if the first weapon is not ranged, the second weapon must be a ranged weapon
-    if raw_weps and not requested_weapons:
+    # Ensure a ranged weapon is included unless strict_only_weapon is explicitly requested
+    if raw_weps and not strict_only_weapon:
         def _is_ranged_wep(w: Dict[str, Any]) -> bool:
             w_nm = str(w.get("name", "")).lower()
             w_tr = " ".join(str(t).lower() for t in (w.get("traits") or []))
@@ -761,18 +761,16 @@ def resolve_equipment(
                 or any(k in w_nm for k in ("bow", "crossbow", "sling", "pistol", "musket", "rifle", "blunderbuss", "blowgun", "dart"))
             )
 
-        if not _is_ranged_wep(raw_weps[0]):
+        if not any(_is_ranged_wep(w) for w in raw_weps):
             ranged_choice = (
                 {"name": "Shortbow", "dice": "1d6", "type": "Piercing", "traits": ["Deadly d10", "Range 60 ft"]}
                 if has_martial_prof
                 else {"name": "Crossbow", "dice": "1d8", "type": "Piercing", "traits": ["Range 120 ft", "Reload 1"]}
             )
-            existing_ranged = next((w for w in raw_weps[1:] if _is_ranged_wep(w)), None)
-            chosen_ranged = existing_ranged or ranged_choice
-            if len(raw_weps) >= 2:
-                raw_weps[1] = chosen_ranged
+            if len(raw_weps) >= 2 and not requested_weapons:
+                raw_weps[1] = ranged_choice
             else:
-                raw_weps.append(chosen_ranged)
+                raw_weps.append(ranged_choice)
 
     # Enforce Level 1-2 weapon wealth budget unless explicit weapons were requested
     if lvl <= 2 and not requested_weapons:
@@ -824,7 +822,7 @@ def resolve_equipment(
             affordable_weps = affordable_weps[:2]
         raw_weps = affordable_weps
 
-    if lvl == 1 and not requested_weapons and raw_weps:
+    if lvl == 1 and not strict_only_weapon and raw_weps:
         def _has_range_prop(w: Dict[str, Any]) -> bool:
             tr = " ".join(str(t).lower() for t in (w.get("traits") or []))
             nm = str(w.get("name", "")).lower()
