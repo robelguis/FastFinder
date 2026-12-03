@@ -3065,6 +3065,13 @@ function updateHeritageDropdown() {
     reader.readAsDataURL(file);
   });
 })();
+    window.addEventListener('beforeprint', function () {
+      const activeData = window.currentCharacterData || currentCharacterData;
+      if (activeData && typeof renderPaizoPregenPrintView === 'function') {
+        renderPaizoPregenPrintView(activeData);
+      }
+    });
+
     function renderPaizoPregenPrintView(data) {
       const root = document.getElementById('paizoPregenPrintRoot');
       if (!root || !data) return;
