@@ -535,11 +535,14 @@ def select_class_weapons(
         return [main_hand, off_hand, ranged_backup]
 
     def _is_ranged_entry(w: Dict[str, Any]) -> bool:
-        tr_low = " ".join(str(t).lower() for t in (w.get("traits") or []))
-        nm_low = str(w.get("name", "")).lower()
-        return "range " in tr_low or any(
-            k in nm_low for k in ("bow", "crossbow", "sling", "pistol", "musket", "rifle", "blunderbuss", "blowgun", "dart")
-        )
+        if w.get("range") is not None:
+            return True
+        props_blob = " ".join([
+            str(w.get("range_increment") or ""),
+            str(w.get("reload") or ""),
+            " ".join(str(t) for t in (w.get("traits") or [])),
+        ]).lower()
+        return any(tok in props_blob for tok in ("range", "thrown", "volley", "propulsive", "reload"))
 
     primary_wep = random.choice(eligible_primary)
     # Keep secondary backup distinct: ranged backup when primary is melee, or melee backup when primary is ranged

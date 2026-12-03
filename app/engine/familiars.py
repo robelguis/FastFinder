@@ -140,28 +140,46 @@ def resolve_familiar(
     ancestry_name: str = "",
     heritage_name: str = "",
 ) -> PartnerCreatureData:
-    context_low = f"{ancestry_name} {heritage_name} {description_text or ''}".lower()
-    explicit_aquatic = aquatic_only or any(
-        k in context_low for k in ("aquatic", "marine", "ocean", "sea ", "tidepool", "octopus", "crab", "azarketi", "athamaru")
+    context_low = f"{ancestry_name} {heritage_name} {class_name} {archetype_name or ''} {description_text or ''}".lower()
+    wants_water = aquatic_only or any(
+        k in context_low for k in ("aquatic", "marine", "ocean", "sea", "tide", "swim", "water", "azarketi", "athamaru")
     )
-    is_fire_lineage = any(
-        k in context_low for k in ("ifrit", "efreet", "fire", "flame", "ember", "cinder", "magma", "ash ", "forge", "volcan")
+    has_fire_theme = any(
+        k in context_low for k in ("ifrit", "efreet", "fire", "flame", "ember", "cinder", "magma", "ash", "forge", "volcan", "heat", "scorch")
     )
+
+    def _creature_is_aquatic(cfg_item: Dict[str, Any]) -> bool:
+        if bool(cfg_item.get("aquatic")):
+            return True
+        blob = f"{cfg_item.get('species', '')} {cfg_item.get('speed', '')} {cfg_item.get('description', '')} {' '.join(cfg_item.get('innate_abilities') or [])}".lower()
+        return any(tok in blob for tok in ("swim", "aquatic", "marine", "tide", "ocean", "sea", "amphibious"))
+
+    def _creature_theme_score(cfg_item: Dict[str, Any]) -> float:
+        is_aq = _creature_is_aquatic(cfg_item)
+        if wants_water:
+            return 3.0 if is_aq else 0.5
+        if has_fire_theme and is_aq:
+            return 0.0
+        if is_aq and is_pet:
+            return 0.1
+        return 1.0
 
     if forced_species == "elemental":
         pool = [k for k, v in FAMILIAR_SPECIES.items() if v.get("elemental")]
     elif forced_species and forced_species in FAMILIAR_SPECIES:
         pool = [forced_species]
     elif aquatic_only:
-        pool = [k for k, v in FAMILIAR_SPECIES.items() if v.get("aquatic") and not v.get("elemental")]
+        pool = [k for k, v in FAMILIAR_SPECIES.items() if _creature_is_aquatic(v) and not v.get("elemental")]
     else:
         pool = [k for k, v in FAMILIAR_SPECIES.items() if not v.get("elemental")]
-        if not explicit_aquatic:
-            non_aquatic = [k for k in pool if not FAMILIAR_SPECIES[k].get("aquatic")]
-            if non_aquatic and (is_fire_lineage or is_pet):
-                pool = non_aquatic
+        if not wants_water and has_fire_theme:
+            compatible = [k for k in pool if _creature_theme_score(FAMILIAR_SPECIES[k]) > 0]
+            if compatible:
+                pool = compatible
 
-    key = random.choice(pool)
+    weights = [_creature_theme_score(FAMILIAR_SPECIES[k]) for k in pool]
+    key = random.choices(pool, weights=weights, k=1)[0] if any(w > 0 for w in weights) else random.choice(pool)
+
     cfg = FAMILIAR_SPECIES[key]
     name = random.choice(FAMILIAR_NAMES)
     extracted_species = _extract_species_from_text(description_text)
