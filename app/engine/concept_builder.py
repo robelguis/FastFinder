@@ -376,8 +376,18 @@ USER CONCEPT: "{concept_text}"
 
         # 3. Archetype / Multiclass detection
         def _clean_archetype_phrase(raw: str) -> str:
-            cleaned = re.sub(r"^(?:[,;\s]+|\b(?:and|or|with|plus|the|a|an)\b)+", "", (raw or "").lower(), flags=re.I)
-            cleaned = re.sub(r"\s+(?:archetype|dedication)\s*$", "", cleaned, flags=re.I)
+            s = re.sub(r"\s+(?:archetype|dedication)\s*$", "", (raw or "").lower(), flags=re.I).strip()
+            s = re.sub(
+                r"^.*?(?:\b(?:with|and|or|plus|using|as|for|of|in|on|a|an|the)\b[,;:\s]*)+",
+                "",
+                s,
+                flags=re.I,
+            )
+            words = [w for w in re.split(r"\s+", s) if w]
+            if len(words) > 3:
+                words = words[-2:]
+            cleaned = " ".join(words)
+            cleaned = re.sub(r"^(?:[,;\s]+|\b(?:and|or|with|plus|the|a|an)\b)+", "", cleaned, flags=re.I)
             return re.sub(r"\s+", " ", cleaned).strip(" ,;:-")
 
         def _resolve_archetype_candidate(raw: str) -> Optional[str]:
@@ -401,7 +411,7 @@ USER CONCEPT: "{concept_text}"
         if not spec.archetype:
             # Look for "<Archetype> dedication" or "<Archetype> archetype" or "multiclass <Class>"
             arch_pattern = re.search(
-                r"\b([a-z][a-z\s'-]{2,36}?)\s+(?:dedication|archetype)\b|\bmulticlass\s+([a-z][a-z\s'-]{2,28}?)\b",
+                r"(?:^|[,;\s]|\b(?:with|and|or|plus|a|an|the)\b)+([a-z][a-z'-]{1,20}(?:\s+[a-z][a-z'-]{1,20}){0,2})\s+(?:dedication|archetype)\b|\bmulticlass\s+([a-z][a-z'-]{1,20}(?:\s+[a-z][a-z'-]{1,20}){0,1})\b",
                 text_lower,
             )
             if arch_pattern:
