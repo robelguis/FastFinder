@@ -327,6 +327,31 @@
       display: block;
       margin-bottom: 0.2rem;
     }
+    .armor-weight-pill {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 0.05rem 0.35rem;
+      border-radius: 999px;
+      font-size: 0.58rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      vertical-align: middle;
+      border: 1px solid currentColor;
+      line-height: 1.2;
+    }
+    .armor-weight-pill.tier-light {
+      color: #166534;
+      background: rgba(22, 101, 52, 0.12);
+    }
+    .armor-weight-pill.tier-medium {
+      color: #92400e;
+      background: rgba(146, 64, 14, 0.12);
+    }
+    .armor-weight-pill.tier-heavy {
+      color: #991b1b;
+      background: rgba(153, 27, 27, 0.12);
+    }
     .gear-tile-label {
       font-size: 0.62rem;
       font-weight: 700;
@@ -1435,6 +1460,27 @@ function updateHeritageDropdown() {
         return;
       }
 
+      function getArmorWeightPillHtml(entry) {
+        const rawCat = String((entry && (entry.armor_category || entry.armorCategory || entry.category)) || "").toLowerCase();
+        const combined = `${entry && entry.name ? entry.name : ""} ${entry && entry.meta ? entry.meta : ""} ${entry && entry.description ? entry.description : ""} ${rawCat}`.toLowerCase();
+        const looksLikeArmor =
+          rawCat.includes("armor") ||
+          ["light", "medium", "heavy"].includes(rawCat) ||
+          /(armor|armour|mail|plate|breastplate|leather|padded|lamellar|splint|explorer)/.test(combined);
+        if (!looksLikeArmor || /shield|barding|bracers/.test(combined)) return "";
+
+        let tier = "";
+        if (rawCat.includes("heavy") || /(full plate|half plate|half-plate|splint|hellknight plate|heavy armor)/.test(combined)) {
+          tier = "Heavy";
+        } else if (rawCat.includes("medium") || /(breastplate|chain mail|chainmail|scale mail|scalemail|hide armor|lamellar|medium armor)/.test(combined)) {
+          tier = "Medium";
+        } else if (rawCat.includes("light") || /(studded leather|leather armor|padded armor|explorer's clothing|explorers clothing|chain shirt|light armor)/.test(combined)) {
+          tier = "Light";
+        }
+        if (!tier) return "";
+        return `<span class="armor-weight-pill tier-${tier.toLowerCase()}">${tier}</span>`;
+      }
+
       const printRows = [];
       entries.forEach(entry => {
         const tile = document.createElement('div');
@@ -1443,13 +1489,13 @@ function updateHeritageDropdown() {
         tile.innerHTML = `
           ${entry.qtyLabel && entry.qtyLabel !== 'Qty: 1' ? `<span class="qty-tag gear-tile-qty">${escapeHtml(entry.qtyLabel.replace('Qty: ', 'x'))}</span>` : ''}
           ${getGearSvgIcon(entry.name, entry.meta)}
-          <span class="gear-tile-label">${escapeHtml(entry.name)}</span>
+          <span class="gear-tile-label">${escapeHtml(entry.name)}${getArmorWeightPillHtml(entry)}</span>
         `;
         bindGearHoverTooltip(tile, entry);
         grid.appendChild(tile);
 
         printRows.push(
-          `<div class="gear-print-item"><strong>${escapeHtml(entry.name)}</strong> (${escapeHtml(entry.qtyLabel)}) — <span>${escapeHtml(entry.description)}</span></div>`
+          `<div class="gear-print-item"><strong>${escapeHtml(entry.name)}</strong>${getArmorWeightPillHtml(entry)} (${escapeHtml(entry.qtyLabel)}) — <span>${escapeHtml(entry.description)}</span></div>`
         );
       });
 
