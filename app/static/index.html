@@ -2663,7 +2663,22 @@ function updateHeritageDropdown() {
       if (rk >= 2 || ["T", "E", "M", "L"].includes(letStr)) {
         trainedCount += 1;
       }
-      const reqLvl = skillRankMinLevel(rk, letStr);
+      const skNameLow = String(sk.name || "").trim().toLowerCase();
+      const featTextBlob = (Array.isArray(c.feats) ? c.feats : [])
+        .map(f => `${f?.name || ""} ${f?.description || ""}`.toLowerCase())
+        .join(" ");
+      const archTextBlob = `${typeof c.archetype === "object" ? (c.archetype?.name || "") : (c.archetype || "")} ${c.archetype_name || ""}`.toLowerCase();
+      const combinedFeatBlob = `${featTextBlob} ${archTextBlob}`;
+      let reqLvl = skillRankMinLevel(rk, letStr);
+      if (
+        reqLvl > 2 &&
+        (rk >= 4 || letStr === "E") &&
+        skNameLow &&
+        combinedFeatBlob.includes(skNameLow) &&
+        (combinedFeatBlob.includes("dedication") || combinedFeatBlob.includes("expert"))
+      ) {
+        reqLvl = 2;
+      }
       if (Number.isInteger(lvl) && lvl < reqLvl) {
         issues.push(`Skill "${sk.name}" has rank ${letStr || rk}, which requires Level ${reqLvl}+ (character is Level ${lvl}).`);
       }
