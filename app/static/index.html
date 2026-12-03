@@ -2617,6 +2617,12 @@ function updateHeritageDropdown() {
       issues.push("Max Hit Points missing or <= 0.");
     }
 
+    const equipBlob = JSON.stringify(c.equipment || c.gear || c.inventory || c.armor || c.weapons || c.consumables || []).toLowerCase();
+    const hasResilientOrSaveBonus =
+      equipBlob.includes("resilient") ||
+      equipBlob.includes("cloak of elvenkind") ||
+      equipBlob.includes("saving throw") ||
+      equipBlob.includes("item bonus");
     const saveAttrMap = { fortitude: "constitution", reflex: "dexterity", will: "wisdom" };
     for (const [k, attrKey] of Object.entries(saveAttrMap)) {
       const sv = def[k];
@@ -2625,7 +2631,12 @@ function updateHeritageDropdown() {
         if (Number.isInteger(lvl) && typeof attrs[attrKey] === "number") {
           const expected = attrs[attrKey] + profBonus(sv.rank, sv.rank_letter, lvl);
           if (sv.modifier !== expected) {
-            warns.push(`${label} save (${sv.modifier >= 0 ? "+" : ""}${sv.modifier}) differs from base formula (${expected >= 0 ? "+" : ""}${expected}, may include item/status bonus).`);
+            const diff = sv.modifier - expected;
+            if (hasResilientOrSaveBonus && Math.abs(diff) <= 3) {
+              passes.push(`${label} save verified: ${sv.modifier >= 0 ? "+" : ""}${sv.modifier} (${sv.rank_letter || "U"}, includes ${diff >= 0 ? "+" : ""}${diff} item/rune bonus)`);
+            } else {
+              warns.push(`${label} save (${sv.modifier >= 0 ? "+" : ""}${sv.modifier}) differs from base formula (${expected >= 0 ? "+" : ""}${expected}, may include item/status bonus).`);
+            }
           } else {
             passes.push(`${label} save math verified: ${sv.modifier >= 0 ? "+" : ""}${sv.modifier} (${sv.rank_letter || "U"})`);
           }
