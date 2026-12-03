@@ -152,6 +152,15 @@ FEAT_FOCUS_SPELLS = {
         "range": "30 feet",
         "defense": "Will",
         "description": "Your words condemn anger. Target takes 3d6 spirit damage whenever it attacks a good creature."
+    },
+    # Necromancer Grave Spells
+    "zombie horde": {
+        "name": "Zombie Horde",
+        "actions": "2 actions",
+        "traits": ["Concentrate", "Focus", "Manipulate", "Necromancer", "Occult", "Void"],
+        "range": "60 feet",
+        "defense": "Fortitude or Reflex",
+        "description": "Granted by Zombie Horde: You conjure a shambling wave of walking corpses that surges across the area, dealing void damage and impeding foes."
     }
 }
 
@@ -160,6 +169,20 @@ CLASS_FOCUS_SPELLS: Dict[str, Dict[str, Any]] = {
         "tradition": "Divine",
         "attr": "wis",
         "spells": []
+    },
+    "necromancer": {
+        "tradition": "Occult",
+        "attr": "int",
+        "spells": [
+            {
+                "name": "Grim Tendrils",
+                "actions": "2 actions",
+                "traits": ["Concentrate", "Focus", "Manipulate", "Necromancer", "Occult", "Void"],
+                "range": "30-foot line",
+                "defense": "Basic Fortitude",
+                "description": "Tendrils of grave energy lash out in a line, dealing void damage and making creatures sickened on a critical failure."
+            }
+        ]
     },
     "champion": {
         "tradition": "Divine",
