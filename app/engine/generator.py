@@ -14,6 +14,7 @@ from app.engine.archetypes import (
     format_ritualist_selection,
     resolve_dedication_skill_training,
     get_dedication_granted_action_spec,
+    get_dedication_granted_skill_feats,
     ARCHETYPES_CATALOG,
     OSTILLI_GRAFT_ITEM,
     pick_archetype,
@@ -1702,6 +1703,10 @@ def enforce_weapon_loadout(
                         non_natural_strikes[1] = ranged_strike
                     else:
                         non_natural_strikes.append(ranged_strike)
+                    if hasattr(equipment_loadout, "weapons") and isinstance(equipment_loadout.weapons, list):
+                        r_name = getattr(ranged_strike, "name", None) or (ranged_strike.get("name") if isinstance(ranged_strike, dict) else r_cand)
+                        if r_name and not any(str(r_name).lower() in str(w).lower() for w in equipment_loadout.weapons):
+                            equipment_loadout.weapons.append(r_name)
 
         if cls_low_guard == "monk":
             backup_candidates = ["Shortbow", "Dagger", "Spear", "Mace", "Staff", "Sling"]
@@ -3887,6 +3892,19 @@ class PF2eGenerator:
                             if gf_extra.name.lower() not in added_feat_names:
                                 chosen_feats.append(gf_extra)
                                 added_feat_names.add(gf_extra.name.lower())
+                        for granted_sf in get_dedication_granted_skill_feats(ded_obj["name"]):
+                            sf_name_l = granted_sf["name"].lower()
+                            if sf_name_l not in added_feat_names:
+                                chosen_feats.append(FeatSummary(
+                                    id=granted_sf["id"],
+                                    name=granted_sf["name"],
+                                    category=granted_sf["category"],
+                                    action_cost=safe_action_cost(granted_sf.get("action_cost")),
+                                    traits=granted_sf.get("traits", []),
+                                    description=clean_pf2e_text(granted_sf["description"]),
+                                ))
+                                added_feat_names.add(sf_name_l)
+                                owned_now.add(sf_name_l)
                         if "bloodrager dedication" in ded_obj["name"].lower() and "harvest blood" not in added_feat_names:
                             chosen_feats.append(FeatSummary(
                                 id="bloodrager-harvest-blood",
@@ -4419,6 +4437,30 @@ class PF2eGenerator:
 
             if custom_preserved:
                 equipment_loadout.strikes = custom_preserved + list(equipment_loadout.strikes)
+            _lu_deity = current_char.get("deity")
+            _lu_fav = ((_lu_deity.get("favored_weapon") if isinstance(_lu_deity, dict) else getattr(_lu_deity, "favored_weapon", "")) or "").strip()
+            if _lu_fav and not _is_ranged_weapon_entry(_lu_fav):
+                _has_ranged_now = any(_is_ranged_weapon_entry(s) for s in (equipment_loadout.strikes or []))
+                if not _has_ranged_now and getattr(equipment_loadout, "strikes", None):
+                    _s_cls = type(equipment_loadout.strikes[0])
+                    for _rc in ("Longbow", "Shortbow", "Composite Shortbow", "Crossbow"):
+                        try:
+                            _rs = _build_weapon_strike_entry(_rc, target_level, mods, cls["name"], _s_cls)
+                            if _rs is not None:
+                                _non_nat = [s for s in equipment_loadout.strikes if not _is_natural_strike(s)]
+                                _nat = [s for s in equipment_loadout.strikes if _is_natural_strike(s)]
+                                if len(_non_nat) >= 2:
+                                    _non_nat[1] = _rs
+                                else:
+                                    _non_nat.append(_rs)
+                                equipment_loadout.strikes = _dedupe_strikes(_non_nat + _nat)
+                                if hasattr(equipment_loadout, "weapons") and isinstance(equipment_loadout.weapons, list):
+                                    _rn = getattr(_rs, "name", None) or (_rs.get("name") if isinstance(_rs, dict) else _rc)
+                                    if _rn and not any(str(_rn).lower() in str(w).lower() for w in equipment_loadout.weapons):
+                                        equipment_loadout.weapons.append(_rn)
+                                break
+                        except Exception:
+                            continue
 
         prev_gear = (raw_eq.get("gear") if isinstance(raw_eq, dict) else getattr(raw_eq, "gear", None)) or []
         if any("shield" in str(g).lower() for g in prev_gear):
@@ -4670,6 +4712,17 @@ class PF2eGenerator:
                         if extra_feat.name not in existing_feat_names:
                             chosen_feats.append(extra_feat)
                             existing_feat_names.add(extra_feat.name)
+                    for granted_sf in get_dedication_granted_skill_feats(ded["name"]):
+                        if granted_sf["name"] not in existing_feat_names:
+                            chosen_feats.append(FeatSummary(
+                                id=granted_sf["id"],
+                                name=granted_sf["name"],
+                                category=granted_sf["category"],
+                                action_cost=safe_action_cost(granted_sf.get("action_cost")),
+                                traits=granted_sf.get("traits", []),
+                                description=clean_pf2e_text(granted_sf["description"]),
+                            ))
+                            existing_feat_names.add(granted_sf["name"])
                     if "winged warrior" in archetype_data["name"].lower():
                         apply_wing_graft_investment(
                             ancestry_name=anc["name"],

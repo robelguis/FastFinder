@@ -803,6 +803,116 @@ def get_dedication_granted_action_spec(dedication_name: str) -> Optional[Dict[st
     return None
 
 
+
+
+def _load_all_feats_catalog() -> List[Dict[str, Any]]:
+    feats_path = Path(__file__).resolve().parents[2] / "data" / "feats.json"
+    if not feats_path.exists():
+        return []
+    try:
+        data = json.loads(feats_path.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    return data if isinstance(data, list) else []
+
+
+def _find_dedication_record_by_name(dedication_name: str) -> Optional[Dict[str, Any]]:
+    target = (dedication_name or "").strip().lower()
+    if not target:
+        return None
+    records = _load_all_dedication_records()
+    for rec in records:
+        if (rec.get("name") or "").strip().lower() == target:
+            return rec
+    for rec in records:
+        rname = (rec.get("name") or "").strip().lower()
+        if rname and (rname in target or target in rname):
+            return rec
+    return None
+
+
+def get_dedication_granted_skill_feats(dedication_name: str) -> List[Dict[str, Any]]:
+    rec = _find_dedication_record_by_name(dedication_name)
+    if not rec:
+        return []
+    raw_desc = rec.get("description") or ""
+    if not raw_desc:
+        return []
+
+    candidate_names: List[str] = []
+    # Match Foundry UUID links pointing to feats (e.g., @UUID[Compendium.pf2e.feats-srd.Item.Courtly Graces])
+    for m in re.finditer(r"@UUID\[[^\]]*feats[^\]]*\.Item\.([^\]]+)\]", raw_desc, flags=re.IGNORECASE):
+        name = m.group(1).strip()
+        if name and name.lower() not in {c.lower() for c in candidate_names}:
+            candidate_names.append(name)
+
+    cleaned = _clean_foundry_markup(raw_desc)
+    # Match "gain the <Feat Name> skill feat"
+    for m in re.finditer(r"gain\s+the\s+([A-Z][A-Za-z0-9\x27 -]{1,50}?)\s+skill\s+feat\b", cleaned):
+        name = m.group(1).strip(" ,.")
+        if name and name.lower() not in {c.lower() for c in candidate_names}:
+            candidate_names.append(name)
+
+    # Match "skill feats <Name 1> and <Name 2>"
+    for m in re.finditer(
+        r"skill\s+feats?\s+([A-Z][A-Za-z0-9\x27 -]{1,40}?(?:\s*,\s*[A-Z][A-Za-z0-9\x27 -]{1,40}?)*(?:\s*,?\s+(?:and|or)\s+[A-Z][A-Za-z0-9\x27 -]{1,40}?))(?=\s*[.,;]|$)",
+        cleaned,
+    ):
+        block = m.group(1)
+        parts = re.split(r"\s*,\s*|\s+(?:and|or)\s+", block)
+        for part in parts:
+            name = part.strip(" ,.")
+            if name and name.lower() not in {c.lower() for c in candidate_names}:
+                candidate_names.append(name)
+
+    if not candidate_names:
+        return []
+
+    all_feats = _load_all_feats_catalog()
+    by_lower: Dict[str, List[Dict[str, Any]]] = {}
+    for f in all_feats:
+        fname = (f.get("name") or "").strip()
+        if fname:
+            by_lower.setdefault(fname.lower(), []).append(f)
+
+    ded_label = (rec.get("name") or dedication_name).replace(" Dedication", "").strip()
+    granted: List[Dict[str, Any]] = []
+    seen_ids: set[str] = set()
+
+    for cname in candidate_names:
+        matches = by_lower.get(cname.lower(), [])
+        if not matches:
+            continue
+        # Prefer skill feats when multiple feats share a name
+        matches_sorted = sorted(
+            matches,
+            key=lambda item: (
+                0 if ("skill" in str(item.get("category") or "").lower() or "skill" in [str(t).lower() for t in (item.get("traits") or [])]) else 1,
+                int(item.get("level") or 99),
+            ),
+        )
+        chosen = matches_sorted[0]
+        cat_l = str(chosen.get("category") or "").lower()
+        traits_l = [str(t).lower() for t in (chosen.get("traits") or [])]
+        if "skill" not in cat_l and "skill" not in traits_l:
+            continue
+        fid = str(chosen.get("id") or f"feat-skill-{re.sub(r"[^a-z0-9]+", "-", chosen["name"].lower()).strip("-")}")
+        if fid in seen_ids:
+            continue
+        seen_ids.add(fid)
+        desc_text = str(chosen.get("description") or "").strip()
+        granted.append({
+            "id": fid,
+            "name": chosen["name"],
+            "category": "Skill",
+            "action_cost": chosen.get("action_cost"),
+            "traits": list(chosen.get("traits") or []),
+            "description": f"Granted by {rec.get("name") or dedication_name} ({ded_label}): {desc_text}" if desc_text else f"Granted by {rec.get("name") or dedication_name}.",
+        })
+
+    return granted
+
+
 def resolve_dedication_skill_training(
     dedication_name: str,
     cur_skills: Dict[str, int],
