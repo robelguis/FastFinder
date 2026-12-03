@@ -303,59 +303,74 @@ def _pick_contextual_species(
         " ".join(feat_names or []),
     ]).lower()
 
-    weights: Dict[str, float] = {
-        "wolf": 2.0,
-        "bear": 2.0,
-        "cat": 2.0,
-        "badger": 1.5,
-        "owl": 1.5,
-        "dog": 1.5,
-        "horse": 1.0,
-        "deinonychus": 1.0,
-        "crocodile": 1.0,
-        "beetle": 1.0,
-        "spider": 0.8,
-        "flamingo": 0.4,
-        "shark": 0.1,
-        "octopus": 0.1,
-        "bat": 1.0,
-    }
+    wants_water = any(
+        tok in context_blob
+        for tok in ("aquatic", "marine", "ocean", "sea", "tide", "swim", "water", "wave", "coast", "sailor", "pirate", "azarketi", "athamaru")
+    )
+    has_fire_theme = any(
+        tok in context_blob
+        for tok in ("ifrit", "efreet", "fire", "flame", "ember", "cinder", "magma", "ash", "forge", "volcan", "heat", "scorch")
+    )
+    wants_mount = any(
+        tok in context_blob
+        for tok in ("ride", "cavalier", "mount", "joust", "outrider", "steed")
+    )
+    wants_stealth_scout = any(
+        tok in context_blob
+        for tok in ("stealth", "scout", "scouting", "sneak", "ambush", "hunter", "tracker", "investigator", "detective")
+    )
 
-    if any(k in context_blob for k in ("ride", "cavalier", "mount", "joust", "outrider")):
-        weights["horse"] += 8.0
-    if any(k in context_blob for k in ("goloma", "mwangi", "bright lion", "savannah", "jungle", "lion", "catfolk", "amurrun")):
-        weights["cat"] += 6.0
-        weights["crocodile"] += 3.0
-        weights["deinonychus"] += 2.5
-        weights["flamingo"] += 1.5
-    if any(k in context_blob for k in ("fleshwarp", "underground", "cavern", "deep vision", "dark", "anadi", "spider", "bat")):
-        weights["bat"] += 4.5
-        weights["spider"] += 4.5
-        weights["beetle"] += 3.5
-    if any(k in context_blob for k in ("dwarf", "orc", "mountain", "stone", "earth", "miner", "smith")):
-        weights["bear"] += 5.0
-        weights["badger"] += 5.0
-        weights["beetle"] += 2.5
-    if any(k in context_blob for k in ("elf", "leshy", "gnome", "forest", "leaf", "stealth", "scouting", "snare", "hunter", "warden")):
-        weights["wolf"] += 5.0
-        weights["owl"] += 4.5
-        weights["cat"] += 3.0
-        weights["badger"] += 2.5
-    if any(k in context_blob for k in ("kobold", "lizardfolk", "iruxi", "flame", "dragon", "dino", "swamp", "marsh")):
-        weights["deinonychus"] += 5.5
-        weights["crocodile"] += 5.5
-    if any(k in context_blob for k in ("aquatic", "wave", "ocean", "sailor", "pirate", "coast", "azarketi", "athamaru")):
-        weights["shark"] += 6.0
-        weights["octopus"] += 6.0
-        weights["crocodile"] += 4.0
-    elif any(k in context_blob for k in ("ifrit", "efreet", "fire", "flame", "ember", "cinder", "magma", "ash", "forge")):
-        weights["shark"] = 0.0
-        weights["octopus"] = 0.0
-    if any(k in context_blob for k in ("bounty", "guard", "investigator", "detective", "city", "halfling", "human")):
-        weights["dog"] += 4.0
-        weights["wolf"] += 2.5
+    weights: Dict[str, float] = {}
+    for k, cfg_item in ANIMAL_COMPANIONS.items():
+        text_profile = " ".join([
+            str(cfg_item.get("species") or ""),
+            str(cfg_item.get("young_size") or ""),
+            str(cfg_item.get("mature_size") or ""),
+            str(cfg_item.get("speed") or ""),
+            str(cfg_item.get("support_benefit") or ""),
+            str(cfg_item.get("advanced_maneuver") or ""),
+            " ".join(
+                str(t)
+                for s in (cfg_item.get("strikes") or [])
+                for t in (s.get("traits") or [])
+            ),
+        ]).lower()
+
+        is_aquatic_entry = (
+            "swim" in text_profile
+            or any(w in text_profile for w in ("water", "ink", "blood in the water", "tide", "ocean", "marine"))
+        )
+        is_mount_capable = (
+            str(cfg_item.get("mature_size") or "").lower() in ("large", "huge")
+            and any(w in text_profile for w in ("mount", "stride", "speed", "charge", "gallop", "rush"))
+        )
+        has_agile_or_stealth = "agile" in text_profile or "finesse" in text_profile or "conceal" in text_profile
+
+        score = 1.5
+        if is_aquatic_entry:
+            if wants_water:
+                score += 6.0
+            elif has_fire_theme:
+                score = 0.0
+            else:
+                score = 0.15
+        elif wants_water:
+            score *= 0.5
+
+        if wants_mount and is_mount_capable:
+            score += 6.0
+        if wants_stealth_scout and has_agile_or_stealth:
+            score += 2.5
+        if has_fire_theme and not is_aquatic_entry and any(w in text_profile for w in ("grab", "jaws", "claw", "gore", "stride")):
+            score += 1.0
+
+        weights[k] = max(0.0, score)
 
     keys = list(weights.keys())
+    total_w = sum(weights[k] for k in keys)
+    if total_w <= 0:
+        fallback_keys = [k for k in keys if "swim" not in str(ANIMAL_COMPANIONS[k].get("speed") or "").lower()] or keys
+        return random.choice(fallback_keys)
     return random.choices(keys, weights=[weights[k] for k in keys], k=1)[0]
 
 
