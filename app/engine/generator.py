@@ -452,6 +452,8 @@ def clean_pf2e_text(text: str, level: int = 20) -> str:
     text = re.sub(r"@actor(?:\.system)?\.abilities\.([a-z]{3})\.mod", lambda m: f"your {m.group(1).upper()} modifier", text)
     text = re.sub(r"@actor\.[A-Za-z0-9_.]+", "your level", text)
     text = re.sub(r"\{([^}\n]+)\}", r"\1", text)
+    text = re.sub(r"\$([^$\n]+)\$", r"\1", text)
+    text = re.sub(r"(\d+d\d+(?:\s*[+-]\s*\d+)?)\s*\|", r"\1", text)
     return text.strip()
 
 
@@ -3455,6 +3457,15 @@ class PF2eGenerator:
                 return remaining_pinned.pop(i)
             return None
 
+        if archetype_data:
+            _arch_slug = re.sub(r"[^a-z0-9]+", "-", (archetype_data.get("name") or archetype_name or "").lower()).strip("-")
+            _arch_rule = ARCHETYPE_RULES.get(_arch_slug) or ARCHETYPE_RULES.get(_arch_slug.replace("-dedication", ""))
+            if _arch_rule:
+                _seeded = list(req_skills_spec or [])
+                for _req_sk in (_arch_rule.get("req_skills") or {}).keys():
+                    if _req_sk not in _seeded:
+                        _seeded.append(_req_sk)
+                req_skills_spec = _seeded or req_skills_spec
         _skill_state: Dict[str, Any] = {"skills": None, "lore": None}
 
         def _skill_ranks_at(up_to_lvl: int) -> Dict[str, int]:
@@ -4585,6 +4596,7 @@ class PF2eGenerator:
             attribute_mods=mods,
             level=target_level,
             feats=chosen_feats,
+            planned_archetype=resolved_arch_name,
             existing_skills=existing_skills_data,
             existing_lore=existing_lore_name,
             subclass_name=lu_sub_name,
@@ -4662,6 +4674,7 @@ class PF2eGenerator:
                 attribute_mods=mods,
                 level=lvl,
                 feats=chosen_feats,
+                planned_archetype=resolved_arch_name,
                 existing_skills=lu_skills_list,
                 existing_lore=existing_lore_name,
                 subclass_name=lu_sub_name,

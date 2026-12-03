@@ -534,7 +534,7 @@
       .pf2e-sheet { border: 2px solid #000000 !important; box-shadow: none !important; padding: 0 !important; }
       .sheet-box { page-break-inside: avoid; }
       .sheet-box-title { background: #000000 !important; color: #ffffff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      .w-map, .w-dmg { color: #000000 !important; white-space: nowrap; }
+      .w-map, .w-dmg { color: #000000 !important; white-space: nowrap; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
       .strikes-table th, .strikes-table td { word-break: normal; overflow-wrap: anywhere; }
       .w-traits { line-height: 1.25; }
       .spells-scroll-container { max-height: none !important; overflow: visible !important; }
@@ -2077,7 +2077,7 @@ function updateHeritageDropdown() {
       if (data.equipment?.armor) armorParts.push(data.equipment.armor.name);
       if (data.equipment?.shield) armorParts.push(data.equipment.shield.name);
       document.getElementById('armorSpan').textContent = armorParts.length ? armorParts.join(', ') : 'None';
-      document.getElementById('gearContainer').textContent = "Pack: " + (data.equipment?.gear || []).join(', ');
+      document.getElementById('gearContainer').innerHTML = (data.equipment?.gear || []).map(g => `<div class="gear-print-item">${escapeHtml(g)}</div>`).join('');
     }
 
     async function generate() {

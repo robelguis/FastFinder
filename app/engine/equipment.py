@@ -1143,7 +1143,12 @@ def resolve_equipment(
         t = re.sub(r"@UUID\[[^\]]+\]\{([^}]+)\}", r"\1", t)
         t = re.sub(r"@(?:Check|Damage|Template|Localize)\[[^\]]+\](?:\{([^}]+)\})?", lambda m: (m.group(1) or "").strip(), t)
         t = t.replace("[[", "").replace("]]", "")
-        return re.sub(r"\s+", " ", t).strip()
+        t = re.sub(r"\s+", " ", t).strip()
+        if t and t[-1] not in ".!?":
+            last_end = max(t.rfind("."), t.rfind("!"), t.rfind("?"))
+            if last_end > 20:
+                t = t[:last_end + 1]
+        return t
 
     gear: List[str] = ["Adventurer's Pack (Backpack, Bedroll, Rations, Torches, Waterskin, Rope)"]
     num_perm = wealth_cfg.get("permanent_count", 0)

@@ -360,6 +360,8 @@ def resolve_character_skills(
             _grant_trained_or_substitute("Stealth")
         elif "barbarian dedication" in fn or "monk dedication" in fn or "fighter dedication" in fn or "swashbuckler dedication" in fn:
             _grant_trained_or_substitute("Athletics")
+        elif "acrobat dedication" in fn:
+            trained_skills.add("Acrobatics")
 
     # Apply feat-granted skill trainings (Harrower Dedication, Surki Lore)
     if any("harrower dedication" in fn for fn in feat_names_lower):
@@ -420,7 +422,11 @@ def resolve_character_skills(
     # 4. Calculate skill ranks and apply increases
     num_increases = get_skill_increases_count(cls_name, target_lvl)
     skill_ranks: Dict[str, int] = {
-        s: (4 if s in feat_expert_skills else (2 if s in trained_skills else 0))
+        s: (
+            (8 if target_lvl >= 15 else (6 if target_lvl >= 7 else 4))
+            if (s == "Acrobatics" and any("acrobat dedication" in fn for fn in feat_names_lower))
+            else (4 if s in feat_expert_skills else (2 if s in trained_skills else 0))
+        )
         for s in ALL_PF2E_SKILLS
     }
 
