@@ -426,15 +426,22 @@ def resolve_companion(
                         # Replace the while loop in resolve_companion's fallback block in companions.py:
 
                         SKIP_WORDS = {
-                             "a", "an", "the", "large", "big", "huge", "giant", "small", "tiny", "little", 
-                            "medium", "strong", "loyal", "fierce", "faithful", "metal", "iron", "steel", 
-                             "companion", "pet", "familiar"
+                            "a", "an", "the", "large", "big", "huge", "giant", "small", "tiny", "little",
+                            "medium", "strong", "loyal", "fierce", "faithful", "metal", "iron", "steel",
+                            "companion", "pet", "familiar", "leshy", "named", "called",
+                            "archaeologist", "background", "druid", "order", "leaf", "animal",
+                            "gnome", "dragonblood", "deity", "green", "faith", "level",
+                            "feat", "feats", "ancestry", "heritage", "class", "and", "or",
                         }
 
                         while next_idx < len(words) and words[next_idx].lower().strip(".,!?:;") in SKIP_WORDS:
                             next_idx += 1
                         if next_idx < len(words):
-                            custom_animal_name = words[next_idx].strip(".,!?:;")
+                            cand = words[next_idx].strip(".,!?:;")
+                            # Avoid treating "<word> background" as a companion species
+                            next_tok = words[next_idx + 1].lower().strip(".,!?:;") if next_idx + 1 < len(words) else ""
+                            if cand and cand.lower() not in SKIP_WORDS and next_tok != "background":
+                                custom_animal_name = cand
                         break
 
         if custom_animal_name.lower() == "beast":
