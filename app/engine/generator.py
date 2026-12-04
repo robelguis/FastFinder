@@ -3297,7 +3297,7 @@ class PF2eGenerator:
         _resolve_order_explorer_feats(
             chosen_feats,
             getattr(self, "feats", []),
-            subclass_name or (sub.get("name") if isinstance(sub, dict) else None),
+            (subclass_data.get("name") if isinstance(subclass_data, dict) else getattr(subclass_data, "name", None)) or (sub.get("name") if isinstance(sub, dict) else getattr(sub, "name", None)),
             level,
         )
         _append_feat_granted_skill_feats(chosen_feats, getattr(self, "feats", []), level)
