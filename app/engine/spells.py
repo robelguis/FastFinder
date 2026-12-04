@@ -614,10 +614,9 @@ def resolve_spellcasting(
             or "basic spellcasting" in fn
             or "warden spells" in fn
             or "initiate warden" in fn
+            or "arcane sense" in fn
             for fn in f_names_chk
         )
-        if not has_caster_feat:
-            return None
 
     sc = _resolve_base_spellcasting(class_name, attribute_mods, level, subclass_name, concept_text=concept_text, feats=feats)
     sc = _apply_dedication_cantrips(sc, feats, attribute_mods, level)
