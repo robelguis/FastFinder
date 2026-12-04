@@ -1420,7 +1420,8 @@ def _ensure_melee_and_ranged_strikes(
     attrs_map: dict,
     has_martial_prof: bool,
 ) -> list:
-    """Invariant: guarantee at least one melee strike and one ranged strike exist."""
+    """Invariant: keep existing strike/weapon types consistent across levels while
+    guaranteeing at least one melee strike and one ranged (including thrown) strike."""
     def _is_ranged_entry(item) -> bool:
         if isinstance(item, dict):
             if item.get("range") is not None:
@@ -1438,15 +1439,22 @@ def _ensure_melee_and_ranged_strikes(
             "range " in tr
             or "thrown" in tr
             or "volley" in tr
-            or any(k in nm for k in ("bow", "crossbow", "sling", "pistol", "musket", "rifle", "blunderbuss", "blowgun", "dart", "javelin"))
+            or any(
+                k in nm
+                for k in (
+                    "bow", "crossbow", "sling", "pistol", "musket", "rifle",
+                    "blunderbuss", "blowgun", "dart", "javelin", "dagger", "chakram", "shuriken",
+                )
+            )
         )
 
-    has_melee = any(not _is_ranged_entry(s) for s in (strikes_list or []))
-    has_ranged = any(_is_ranged_entry(s) for s in (strikes_list or []))
+    strikes_cur = list(strikes_list or [])
+    has_melee = any(not _is_ranged_entry(s) for s in strikes_cur)
+    has_ranged = any(_is_ranged_entry(s) for s in strikes_cur)
 
     if not has_melee:
         melee_spec = (
-            {"name": "Longsword", "dice": "1d8", "type": "Slashing", "traits": ["Versatile P"]}
+            {"name": "Sickle", "dice": "1d4", "type": "Slashing", "traits": ["Agile", "Finesse", "Trip"]}
             if has_martial_prof
             else {"name": "Club", "dice": "1d6", "type": "Bludgeoning", "traits": ["Thrown 10 ft"]}
         )
@@ -1467,7 +1475,7 @@ def _ensure_melee_and_ranged_strikes(
 
     if not has_ranged:
         rng_spec = (
-            {"name": "Shortbow", "dice": "1d6", "type": "Piercing", "traits": ["Deadly d10", "Range 60 ft"]}
+            {"name": "Dagger", "dice": "1d4", "type": "Piercing", "traits": ["Agile", "Finesse", "Thrown 10 ft", "Versatile S"]}
             if has_martial_prof
             else {"name": "Crossbow", "dice": "1d8", "type": "Piercing", "traits": ["Range 120 ft", "Reload 1"]}
         )
