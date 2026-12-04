@@ -3196,34 +3196,41 @@ function updateHeritageDropdown() {
         .replace(/\s{2,}/g, ' ')
         .trim();
 
-      const mods = data.attribute_mods || data.modifiers || {};
+      const mods = data.attribute_mods || data.modifiers || data.attributes || {};
       const fmtMod = (n) => {
+        if (typeof n === 'string' && /^[+-]\d+$/.test(n.trim())) return n.trim();
         const v = Number(n);
         if (Number.isFinite(v)) return v >= 0 ? `+${v}` : `${v}`;
         return '+0';
       };
 
-      const strVal = txt('statStr', fmtMod(mods.str));
-      const dexVal = txt('statDex', fmtMod(mods.dex));
-      const conVal = txt('statCon', fmtMod(mods.con));
-      const intVal = txt('statInt', fmtMod(mods.int));
-      const wisVal = txt('statWis', fmtMod(mods.wis));
-      const chaVal = txt('statCha', fmtMod(mods.cha));
+      const strVal = txt('statStr', fmtMod(mods.str ?? mods.strength ?? 0));
+      const dexVal = txt('statDex', fmtMod(mods.dex ?? mods.dexterity ?? 0));
+      const conVal = txt('statCon', fmtMod(mods.con ?? mods.constitution ?? 0));
+      const intVal = txt('statInt', fmtMod(mods.int ?? mods.intelligence ?? 0));
+      const wisVal = txt('statWis', fmtMod(mods.wis ?? mods.wisdom ?? 0));
+      const chaVal = txt('statCha', fmtMod(mods.cha ?? mods.charisma ?? 0));
 
-      const hpVal = txt('vitalHp', String(data.max_hp || data.hp || '15'));
-      const acVal = txt('vitalAc', String(data.ac || '15'));
-      const fortVal = txt('vitalFort', fmtMod(data.saves?.fortitude ?? data.fortitude ?? 0));
-      const refVal = txt('vitalRef', fmtMod(data.saves?.reflex ?? data.reflex ?? 0));
-      const willVal = txt('vitalWill', fmtMod(data.saves?.will ?? data.will ?? 0));
-      const percVal = txt('vitalPerception', fmtMod(data.perception ?? 0));
-      const speedVal = txt('vitalSpeed', String(data.speed || '25 ft'));
+      const hpVal = txt('vitalHp', String(data.defenses?.hp ?? data.max_hp ?? data.hp ?? '15'));
+      const acVal = txt('vitalAc', String(data.defenses?.ac ?? data.ac ?? '15'));
+      const fortVal = txt('vitalFort', fmtMod(data.defenses?.fortitude?.modifier ?? data.saves?.fortitude ?? data.fortitude ?? 0));
+      const refVal = txt('vitalRef', fmtMod(data.defenses?.reflex?.modifier ?? data.saves?.reflex ?? data.reflex ?? 0));
+      const willVal = txt('vitalWill', fmtMod(data.defenses?.will?.modifier ?? data.saves?.will ?? data.will ?? 0));
+      const percVal = txt('vitalPerception', fmtMod(data.perception?.modifier ?? data.perception ?? 0));
+      const speedVal = txt('vitalSpeed', String(data.speed ?? '25 ft'));
       const sensesVal = txt('vitalSenses', Array.isArray(data.senses) ? data.senses.join(', ') : String(data.senses || ''));
 
       const charName = txt('sheetName', data.name || 'CHARACTER').toUpperCase();
-      const className = (data.class_name || txt('sheetClass', 'HERO')).toUpperCase();
+      const className = (data.character_class || data.class_name || txt('sheetClass', 'HERO')).toUpperCase();
+      const subclassName = typeof data.subclass === 'string' ? data.subclass : (data.subclass?.name || '');
       const levelNum = String(data.level || txt('sheetLevel', '1'));
       const ancFull = txt('sheetAncestry', data.heritage ? `${data.ancestry || 'Human'} (${data.heritage})` : (data.ancestry || 'Human')).toUpperCase();
       const bgVal = txt('sheetBackground', data.background || '—').toUpperCase();
+
+      const traitEls = Array.from(document.querySelectorAll('#sheetAncestryTraits span'));
+      const traitsList = traitEls.length
+        ? traitEls.map(el => el.textContent.trim()).filter(Boolean)
+        : (Array.isArray(data.traits) ? data.traits : []);
 
       const langEls = Array.from(document.querySelectorAll('#characterLanguages span'));
       const langs = langEls.length
@@ -3256,6 +3263,18 @@ function updateHeritageDropdown() {
           if (isRanged) rangedStrikes.push(line);
           else meleeStrikes.push(line);
         });
+      } else if (Array.isArray(data.equipment?.strikes)) {
+        data.equipment.strikes.forEach(st => {
+          if (!st || typeof st !== 'object') return;
+          const wName = st.name || 'Strike';
+          const atk = [st.attack_bonus, st.map_second, st.map_third].filter(Boolean).map(fmtMod).join(' / ');
+          const dmg = `${st.damage_dice || ''} ${st.damage_type || ''}`.trim();
+          const traits = Array.isArray(st.traits) ? st.traits.join(', ') : String(st.traits || '');
+          const isRanged = /range|thrown|volley|reload/i.test(traits) || /bow|crossbow|sling|dart|javelin|pistol|musket|rifle/i.test(wName);
+          const line = `<div class="pp-strike-line"><strong>&#9670; ${escapeHtml(wName)}</strong> ${escapeHtml(atk)}${traits ? ` (${escapeHtml(traits)})` : ''}${dmg ? `, ${escapeHtml(dmg)}` : ''}</div>`;
+          if (isRanged) rangedStrikes.push(line);
+          else meleeStrikes.push(line);
+        });
       }
 
       const feats = Array.isArray(data.feats) ? data.feats : [];
@@ -3275,6 +3294,8 @@ function updateHeritageDropdown() {
       const wornList = [];
       if (eq.armor) wornList.push(typeof eq.armor === 'string' ? eq.armor : (eq.armor.name || ''));
       if (eq.shield) wornList.push(typeof eq.shield === 'string' ? eq.shield : (eq.shield.name || ''));
+      const armorSpanText = txt('armorSpan', '');
+      if (armorSpanText && !wornList.length) wornList.push(armorSpanText);
       const consumables = Array.isArray(eq.consumables) ? eq.consumables : [];
       consumables.forEach(c => {
         const cname = typeof c === 'string' ? c : (c.name || '');
@@ -3306,7 +3327,7 @@ function updateHeritageDropdown() {
       };
 
       let skillsHtml = '';
-      const rawSkills = data.skills;
+      const rawSkills = data.all_skills || data.skills;
       if (rawSkills && typeof rawSkills === 'object') {
         const entries = Array.isArray(rawSkills)
           ? rawSkills.map(s => [s.name || s.skill || '', s])
@@ -3319,7 +3340,7 @@ function updateHeritageDropdown() {
             const modStr = fmtMod(modNum);
             const attrTag = obj.attribute || obj.ability || '';
             const labelStr = attrTag ? `${k} (${String(attrTag).toUpperCase()})` : String(k);
-            const dots = dotsForRank(obj.rank ?? obj.proficiency ?? obj.dots ?? '');
+            const dots = dotsForRank(obj.rank_letter ?? obj.rank ?? obj.proficiency ?? obj.dots ?? '');
             return `<div class="pp-skill-cell">
               <span class="pp-skill-name">${escapeHtml(labelStr)}</span>
               <span class="pp-skill-mod">${escapeHtml(modStr)} <span class="pp-pips">${dots}</span></span>
@@ -3345,94 +3366,171 @@ function updateHeritageDropdown() {
         }
       }
 
-        const partnersList = Array.isArray(data.companions) && data.companions.length
-          ? data.companions
-          : (data.companion ? [data.companion] : []);
-        const companionPrintHtml = partnersList.map(p => {
-          if (!p || typeof p !== 'object') return '';
-          const pName = p.name || 'Companion';
-          const pType = p.creature_type || p.kind || 'Companion';
-          const pSub = p.sub_type || p.species || p.tradition || '';
-          const pStage = p.stage || '';
-          const pBadge = pSub ? `${pStage} (${pSub})`.trim() : pStage;
-          const pTypeLow = String(pType).toLowerCase();
-          const isFam = pTypeLow.includes('familiar');
-          const isEid = pTypeLow.includes('eidolon');
-          const isCon = pTypeLow.includes('construct');
-          const isUnd = pTypeLow.includes('undead');
+      // Collect ALL companions, familiars, eidolons, and additional selectable partners
+      const partnersList = [];
+      const seenPartnerKeys = new Set();
+      const pushPartner = (p) => {
+        if (!p || typeof p !== 'object' || !p.name) return;
+        const key = `${String(p.name).toLowerCase()}|${String(p.creature_type || '').toLowerCase()}|${String(p.sub_type || '').toLowerCase()}`;
+        if (seenPartnerKeys.has(key)) return;
+        seenPartnerKeys.add(key);
+        partnersList.push(p);
+      };
+      if (Array.isArray(data.companions)) data.companions.forEach(pushPartner);
+      if (data.companion) pushPartner(data.companion);
+      if (Array.isArray(data.additional_partners)) data.additional_partners.forEach(pushPartner);
 
-          const pMeta = [
-            p.size || 'Medium',
-            p.speed ? `Speed ${p.speed}` : 'Speed 25 ft',
-            `Perception ${fmtMod(p.perception ?? 0)}`,
-          ].filter(Boolean).join(' | ');
-          const hpLabel = isEid ? `${p.hp ?? p.max_hp ?? '—'} (Shared)` : `${p.hp ?? p.max_hp ?? '—'}`;
-          const pStats = `AC ${p.ac ?? '—'} | Max HP ${hpLabel} | Fort ${fmtMod(p.fort ?? p.fortitude ?? 0)} | Ref ${fmtMod(p.ref ?? p.reflex ?? 0)} | Will ${fmtMod(p.will ?? 0)}`;
+      const companionPrintHtml = partnersList.map((p, idx) => {
+        const pName = p.name || 'Companion';
+        const pType = p.creature_type || p.kind || 'Companion';
+        const pSub = p.sub_type || p.species || p.tradition || '';
+        const pStage = p.stage || '';
+        const pBadge = pSub ? `${pStage} (${pSub})`.trim() : pStage;
+        const pTypeLow = String(pType).toLowerCase();
+        const isFam = pTypeLow.includes('familiar');
+        const isEid = pTypeLow.includes('eidolon');
+        const isCon = pTypeLow.includes('construct');
+        const isUnd = pTypeLow.includes('undead');
 
-          const rawTraits = Array.isArray(p.traits) && p.traits.length ? p.traits : ['Minion'];
-          const traitsLine = rawTraits.join(', ');
+        const pMeta = [
+          p.size || 'Medium',
+          p.speed ? `Speed ${p.speed}` : 'Speed 25 ft',
+          `Perception ${fmtMod(p.perception ?? 0)}`,
+        ].filter(Boolean).join(' | ');
+        const hpLabel = isEid ? `${p.hp ?? p.max_hp ?? '—'} (Shared)` : `${p.hp ?? p.max_hp ?? '—'}`;
+        const pStats = `AC ${p.ac ?? '—'} | Max HP ${hpLabel} | Fort ${fmtMod(p.fort ?? p.fortitude ?? 0)} | Ref ${fmtMod(p.ref ?? p.reflex ?? 0)} | Will ${fmtMod(p.will ?? 0)}`;
 
-          const attrsObj = p.attributes && typeof p.attributes === 'object' ? p.attributes : null;
-          const attrsLine = attrsObj
-            ? Object.entries(attrsObj).map(([k, v]) => `${String(k).toUpperCase()} ${fmtMod(v)}`).join(' | ')
-            : '';
+        const rawTraits = Array.isArray(p.traits) && p.traits.length ? p.traits : ['Minion'];
+        const traitsLine = rawTraits.join(', ');
 
-          const sensesLine = cleanRulesText(p.senses || 'Low-Light Vision, Scent (Imprecise) 30 ft');
-          const skillsObj = p.skills && typeof p.skills === 'object' ? p.skills : {};
-          const skillsLine = Object.entries(skillsObj).map(([sk, m]) => `${sk} ${fmtMod(m)}`).join(', ');
+        const attrsObj = p.attributes && typeof p.attributes === 'object' ? p.attributes : null;
+        const attrsLine = attrsObj
+          ? Object.entries(attrsObj).map(([k, v]) => `${String(k).toUpperCase()} ${fmtMod(v)}`).join(' | ')
+          : '';
 
-          const pStrikes = Array.isArray(p.strikes) ? p.strikes : [];
-          const strikesLine = pStrikes.length
-            ? pStrikes.map(st => {
-                const sName = st.name || 'Strike';
-                const sAtk = `${fmtMod(st.attack_bonus)} / ${fmtMod(st.map_second)} / ${fmtMod(st.map_third)}`;
-                const sDmg = `${st.damage_dice || ''} ${st.damage_type || ''}`.trim();
-                const sTraits = Array.isArray(st.traits) && st.traits.length ? ` [${st.traits.join(', ')}]` : '';
-                return `${sName} (${sAtk}, ${sDmg}${sTraits})`;
-              }).join('; ')
-            : (isFam ? 'None (familiars cannot make Strikes in PF2e Remaster)' : '');
+        const sensesLine = cleanRulesText(p.senses || 'Low-Light Vision, Scent (Imprecise) 30 ft');
+        const skillsObj = p.skills && typeof p.skills === 'object' ? p.skills : {};
+        const skillsLine = Object.entries(skillsObj).map(([sk, m]) => `${sk} ${fmtMod(m)}`).join(', ');
 
-          const pPrimTitle = p.support_benefit ? 'Support Benefit' : (p.primary_ability ? 'Primary Ability' : 'Ability');
-          const pPrimText = cleanRulesText(p.support_benefit || p.primary_ability || p.description || p.summary || p.ability || '');
-          const pSecTitle = p.advanced_maneuver ? 'Advanced Maneuver' : (p.secondary_ability ? 'Unique Ability' : '');
-          const pSecText = cleanRulesText(p.advanced_maneuver || p.secondary_ability || '');
+        const pStrikes = Array.isArray(p.strikes) ? p.strikes : [];
+        const strikesLine = pStrikes.length
+          ? pStrikes.map(st => {
+              const sName = st.name || 'Strike';
+              const sAtk = `${fmtMod(st.attack_bonus)} / ${fmtMod(st.map_second)} / ${fmtMod(st.map_third)}`;
+              const sDmg = `${st.damage_dice || ''} ${st.damage_type || ''}`.trim();
+              const sTraits = Array.isArray(st.traits) && st.traits.length ? ` [${st.traits.join(', ')}]` : '';
+              return `${sName} (${sAtk}, ${sDmg}${sTraits})`;
+            }).join('; ')
+          : (isFam ? 'None (familiars cannot make Strikes in PF2e Remaster)' : '');
 
-          let pRulesText = 'Minion (2 actions when commanded; cannot act without commands or take reactions unless granted). Reduced to 0 HP becomes Unconscious/Dying or restored/replaced per companion rules.';
-          if (isFam) {
-            pRulesText = 'Minion (2 actions when commanded; cannot act without commands or make Strikes). Reassign daily familiar abilities during daily preparations (base 2, increasing with feats/dedications). Follows Tiny space/movement rules; if destroyed at 0 HP, returns after daily preparations.';
-          } else if (isEid) {
-            pRulesText = 'Act Together (1-3 actions): share a pool of 3 actions and 1 reaction per turn with your eidolon; share MAP, shared HP pool, and effects targeting both of you. Manifest/dismiss per manifestation rules.';
-          } else if (isCon) {
-            pRulesText = 'Minion (2 actions when commanded). Subject to construct/vitality/void and immunity/repair rules; repaired via Crafting/Repair or rebuilt during daily preparations if destroyed at 0 HP.';
-          } else if (isUnd) {
-            pRulesText = 'Minion (2 actions when commanded). Undead vitality/void healing rules apply (void heals undead); if destroyed at 0 HP, can typically be raised/re-created during daily preparations.';
-          }
+        const pPrimTitle = p.support_benefit ? 'Support Benefit' : (p.primary_ability ? 'Primary Ability' : 'Ability');
+        const pPrimText = cleanRulesText(p.support_benefit || p.primary_ability || p.description || p.summary || p.ability || '');
+        const pSecTitle = p.advanced_maneuver ? 'Advanced Maneuver' : (p.secondary_ability ? 'Unique Ability' : '');
+        const pSecText = cleanRulesText(p.advanced_maneuver || p.secondary_ability || '');
 
-          return `<div class="pp-sec-hdr">Pet / Companion</div>
-            <div class="pp-note"><strong>${escapeHtml(pName)}</strong> (${escapeHtml(pType)}${pBadge ? ` &mdash; ${escapeHtml(pBadge)}` : ''})${pMeta ? ` | ${escapeHtml(pMeta)}` : ''}</div>
-            <div class="pp-note"><strong>Traits:</strong> ${escapeHtml(traitsLine)}</div>
-            ${attrsLine ? `<div class="pp-note"><strong>Attributes:</strong> ${escapeHtml(attrsLine)}</div>` : ''}
-            <div class="pp-note">${escapeHtml(pStats)}</div>
-            <div class="pp-note"><strong>Senses:</strong> ${escapeHtml(sensesLine)}${skillsLine ? ` | <strong>Skills:</strong> ${escapeHtml(skillsLine)}` : ''}</div>
-            ${strikesLine ? `<div class="pp-note"><strong>Strikes:</strong> ${escapeHtml(strikesLine)}</div>` : ''}
-            ${pPrimText ? `<div class="pp-note"><strong>${escapeHtml(pPrimTitle)}:</strong> ${escapeHtml(pPrimText)}</div>` : ''}
-            ${pSecText ? `<div class="pp-note"><strong>${escapeHtml(pSecTitle)}:</strong> ${escapeHtml(pSecText)}</div>` : ''}
-            <div class="pp-note"><strong>PF2e Remaster Rules:</strong> ${escapeHtml(pRulesText)}</div>`;
-        }).join('');
+        let pRulesText = 'Minion (2 actions when commanded; cannot act without commands or take reactions unless granted). Reduced to 0 HP becomes Unconscious/Dying or restored/replaced per companion rules.';
+        if (isFam) {
+          pRulesText = 'Minion (2 actions when commanded; cannot act without commands or make Strikes). Reassign daily familiar abilities during daily preparations (base 2, increasing with feats/dedications). Follows Tiny space/movement rules; if destroyed at 0 HP, returns after daily preparations.';
+        } else if (isEid) {
+          pRulesText = 'Act Together (1-3 actions): share a pool of 3 actions and 1 reaction per turn with your eidolon; share MAP, shared HP pool, and effects targeting both of you. Manifest/dismiss per manifestation rules.';
+        } else if (isCon) {
+          pRulesText = 'Minion (2 actions when commanded). Subject to construct/vitality/void and immunity/repair rules; repaired via Crafting/Repair or rebuilt during daily preparations if destroyed at 0 HP.';
+        } else if (isUnd) {
+          pRulesText = 'Minion (2 actions when commanded). Undead vitality/void healing rules apply (void heals undead); if destroyed at 0 HP, can typically be raised/re-created during daily preparations.';
+        }
+
+        const optionHeader = partnersList.length > 1
+          ? `Companion / Partner Option ${idx + 1} of ${partnersList.length}`
+          : 'Pet / Companion';
+
+        return `<div class="pp-sec-hdr">${escapeHtml(optionHeader)}</div>
+          <div class="pp-note"><strong>${escapeHtml(pName)}</strong> (${escapeHtml(pType)}${pBadge ? ` &mdash; ${escapeHtml(pBadge)}` : ''})${pMeta ? ` | ${escapeHtml(pMeta)}` : ''}</div>
+          <div class="pp-note"><strong>Traits:</strong> ${escapeHtml(traitsLine)}</div>
+          ${attrsLine ? `<div class="pp-note"><strong>Attributes:</strong> ${escapeHtml(attrsLine)}</div>` : ''}
+          <div class="pp-note">${escapeHtml(pStats)}</div>
+          <div class="pp-note"><strong>Senses:</strong> ${escapeHtml(sensesLine)}${skillsLine ? ` | <strong>Skills:</strong> ${escapeHtml(skillsLine)}` : ''}</div>
+          ${strikesLine ? `<div class="pp-note"><strong>Strikes:</strong> ${escapeHtml(strikesLine)}</div>` : ''}
+          ${pPrimText ? `<div class="pp-note"><strong>${escapeHtml(pPrimTitle)}:</strong> ${escapeHtml(pPrimText)}</div>` : ''}
+          ${pSecText ? `<div class="pp-note"><strong>${escapeHtml(pSecTitle)}:</strong> ${escapeHtml(pSecText)}</div>` : ''}
+          <div class="pp-note"><strong>PF2e Remaster Rules:</strong> ${escapeHtml(pRulesText)}</div>`;
+      }).join('');
 
       let deityPrintHtml = '';
       if (data.deity && typeof data.deity === 'object' && data.deity.name) {
         const d = data.deity;
+        const sanctStr = typeof d.sanctification === 'string'
+          ? d.sanctification
+          : (d.sanctification && typeof d.sanctification === 'object' ? Object.values(d.sanctification).filter(Boolean).join(', ') : '');
+        const fontStr = Array.isArray(d.font) ? d.font.join(', ') : String(d.font || '');
         const dMeta = [
           d.favored_weapon ? `Favored Weapon: ${d.favored_weapon}` : '',
-          d.sanctification ? `Sanctification: ${d.sanctification}` : '',
-          d.font ? `Font: ${d.font}` : '',
+          sanctStr ? `Sanctification: ${sanctStr}` : '',
+          fontStr ? `Font: ${fontStr}` : '',
         ].filter(Boolean).join(' &bull; ');
-        const dDomains = Array.isArray(d.domains) && d.domains.length ? `Domains: ${d.domains.join(', ')}` : '';
+        const domsArr = Array.isArray(d.chosen_domains) && d.chosen_domains.length
+          ? d.chosen_domains
+          : (Array.isArray(d.domains) ? d.domains : (d.domains?.primary || []));
+        const dDomains = Array.isArray(domsArr) && domsArr.length ? `Domains: ${domsArr.join(', ')}` : '';
         deityPrintHtml = `<div class="pp-sec-hdr">Deity</div>
           <div class="pp-note"><strong>${escapeHtml(d.name)}</strong>${dMeta ? ` &mdash; ${dMeta}` : ''}</div>
           ${dDomains ? `<div class="pp-note">${escapeHtml(dDomains)}</div>` : ''}`;
       }
+
+      // Focus Spells, Apparition Spells, Spellcasting, Actions & Reactions from web sheet
+      const focusSpellsArr = Array.isArray(data.focus_spells?.spells) ? data.focus_spells.spells : [];
+      const focusDomText = txt('focusSpellsList', '');
+      const focusPrintHtml = (focusSpellsArr.length || focusDomText)
+        ? `<div class="pp-sec-hdr">Focus Spells</div>
+           <div class="pp-note">Focus Points: ${escapeHtml(String(data.focus_spells?.max_focus_points ?? data.focus_spells?.focus_points ?? 1))} | DC ${escapeHtml(String(data.focus_spells?.spell_dc ?? txt('focusDc', '')))} | Attack ${escapeHtml(fmtMod(data.focus_spells?.spell_attack ?? 0))}</div>
+           ${focusSpellsArr.length
+             ? focusSpellsArr.map(sp => `<div class="pp-glossary-entry"><strong>${escapeHtml(sp.name || 'Focus Spell')}</strong> (Rank ${escapeHtml(String(sp.rank ?? 1))}${sp.actions ? `, ${escapeHtml(sp.actions)}` : ''}) ${escapeHtml(cleanRulesText(sp.description || ''))}</div>`).join('')
+             : `<div class="pp-glossary-entry">${escapeHtml(cleanRulesText(focusDomText))}</div>`}`
+        : '';
+
+      const apparitionText = txt('apparitionSpellsList', '');
+      const apparitionPrintHtml = apparitionText
+        ? `<div class="pp-sec-hdr">Apparition Spells</div>
+           <div class="pp-glossary-entry">${escapeHtml(cleanRulesText(apparitionText))}</div>`
+        : '';
+
+      const spellData = data.spellcasting;
+      let spellsPrintHtml = '';
+      if (spellData && typeof spellData === 'object') {
+        const cantrips = Array.isArray(spellData.cantrips) ? spellData.cantrips : [];
+        const rankedSpells = Array.isArray(spellData.spells) ? spellData.spells : [];
+        const allSpells = [...cantrips.map(s => ({ ...s, isCantrip: true })), ...rankedSpells];
+        if (allSpells.length) {
+          spellsPrintHtml = `<div class="pp-sec-hdr">Spellcasting (${escapeHtml(spellData.tradition || 'Primal')})</div>
+            <div class="pp-note">Spell DC ${escapeHtml(String(spellData.spell_dc ?? txt('spellDc', '')))} | Spell Attack ${escapeHtml(fmtMod(spellData.spell_attack ?? 0))}</div>
+            ${allSpells.map(sp => {
+              const sName = typeof sp === 'string' ? sp : (sp.name || 'Spell');
+              const sRank = sp.isCantrip ? 'Cantrip' : `Rank ${sp.rank ?? 1}`;
+              const sDesc = typeof sp === 'string' ? '' : cleanRulesText(sp.description || '');
+              return `<div class="pp-glossary-entry"><strong>${escapeHtml(sName)}</strong> (${escapeHtml(sRank)}) ${escapeHtml(sDesc)}</div>`;
+            }).join('')}`;
+        }
+      }
+
+      const actionsText = txt('actionsContainer', '');
+      const reactionsText = txt('reactionsContainer', '');
+      const extraActionsHtml = (actionsText || reactionsText)
+        ? `<div class="pp-sec-hdr">Actions &amp; Reactions</div>
+           ${actionsText ? `<div class="pp-glossary-entry"><strong>Actions:</strong> ${escapeHtml(cleanRulesText(actionsText))}</div>` : ''}
+           ${reactionsText ? `<div class="pp-glossary-entry"><strong>Reactions &amp; Free Actions:</strong> ${escapeHtml(cleanRulesText(reactionsText))}</div>` : ''}`
+        : '';
+
+      const portraitImg = document.getElementById('characterPortraitImg');
+      const portraitSrc = (portraitImg && portraitImg.style.display !== 'none' && portraitImg.src) ? portraitImg.src : '';
+      const portraitPrintHtml = portraitSrc
+        ? `<div class="pp-sec-hdr">Character Portrait</div>
+           <div style="text-align:center; margin:4px 0;"><img src="${portraitSrc}" alt="Character Portrait" style="max-height:1.8in; max-width:100%; object-fit:contain;" /></div>`
+        : '';
+
+      const descBlocksHtml = [
+        data.ancestry_description ? `<div class="pp-glossary-entry"><strong>Ancestry (${escapeHtml(data.ancestry || '')}):</strong> ${escapeHtml(cleanRulesText(data.ancestry_description))}</div>` : '',
+        data.background_description ? `<div class="pp-glossary-entry"><strong>Background (${escapeHtml(data.background || '')}):</strong> ${escapeHtml(cleanRulesText(data.background_description))}</div>` : '',
+        data.archetype_description ? `<div class="pp-glossary-entry"><strong>Archetype (${escapeHtml(data.archetype || '')}):</strong> ${escapeHtml(cleanRulesText(data.archetype_description))}</div>` : '',
+      ].filter(Boolean).join('');
 
       const equipGlossary = [];
       if (eq.armor && typeof eq.armor === 'object' && eq.armor.description) {
@@ -3458,10 +3556,6 @@ function updateHeritageDropdown() {
         .map(f => ({ name: f.name, text: cleanRulesText(f.description || '') }))
         .sort((a, b) => a.name.localeCompare(b.name));
 
-      const classSummary = cleanRulesText(
-        data.class_description || `${className} trained in signature Pathfinder 2e combat and exploration techniques.`
-      );
-
       root.innerHTML = `
         <div class="pp-page">
           <div>
@@ -3469,7 +3563,7 @@ function updateHeritageDropdown() {
               <div>
                 <div class="pp-brand">PATHFINDER</div>
                 <div class="pp-char-name">${escapeHtml(charName)}</div>
-                <div class="pp-class-lvl">${escapeHtml(className)} ${escapeHtml(levelNum)}</div>
+                <div class="pp-class-lvl">${escapeHtml(className)}${subclassName ? ` (${escapeHtml(subclassName)})` : ''} ${escapeHtml(levelNum)}</div>
               </div>
               <div class="pp-meta-grid">
                 <div class="pp-meta-cell"><span class="pp-meta-lbl">Ancestry</span><span class="pp-meta-val">${escapeHtml(ancFull)}</span></div>
@@ -3480,6 +3574,7 @@ function updateHeritageDropdown() {
                 <div class="pp-meta-cell"><span class="pp-meta-lbl">Class DC</span><span class="pp-meta-val">${escapeHtml(String(classDc))}</span></div>
               </div>
             </div>
+            ${traitsList.length ? `<div class="pp-note" style="margin-bottom:4px;"><strong>Traits:</strong> ${escapeHtml(traitsList.join(', '))}</div>` : ''}
 
             <div class="pp-two-col">
               <div>
@@ -3515,9 +3610,10 @@ function updateHeritageDropdown() {
                   <tr><td class="pp-kv-key">Class Feats</td><td>${escapeHtml(buckets.classFeats.join(', ') || '—')}</td></tr>
                   <tr><td class="pp-kv-key">General Feats</td><td>${escapeHtml(buckets.general.join(', ') || '—')}</td></tr>
                   <tr><td class="pp-kv-key">Skill Feats</td><td>${escapeHtml(buckets.skill.join(', ') || '—')}</td></tr>
-                  <tr><td class="pp-kv-key">Class Abilities</td><td>${escapeHtml(buckets.abilities.join(', ') || (data.subclass || '—'))}</td></tr>
+                  <tr><td class="pp-kv-key">Class Abilities</td><td>${escapeHtml(buckets.abilities.join(', ') || (subclassName || '—'))}</td></tr>
                 </table>
                 <div class="pp-note" style="margin-top:3px;">* Abilities with an asterisk have already been calculated into this character's statistics.</div>
+                ${portraitPrintHtml}
               </div>
 
               <div>
@@ -3532,10 +3628,12 @@ function updateHeritageDropdown() {
                 <div class="pp-sec-hdr">Skills</div>
                 <div class="pp-skills-grid">${skillsHtml}</div>
                 <div class="pp-note" style="margin-top:3px;">&bull; = Trained &nbsp; &bull;&bull; = Expert &nbsp; &bull;&bull;&bull; = Master &nbsp; &bull;&bull;&bull;&bull; = Legendary</div>
-                  ${companionPrintHtml}
-                  ${deityPrintHtml}
-
-
+                ${companionPrintHtml}
+                ${deityPrintHtml}
+                ${focusPrintHtml}
+                ${apparitionPrintHtml}
+                ${spellsPrintHtml}
+                ${extraActionsHtml}
               </div>
             </div>
           </div>
@@ -3551,7 +3649,7 @@ function updateHeritageDropdown() {
             <div class="pp-top-banner">
               <div>
                 <div class="pp-char-name">${escapeHtml(charName)}</div>
-                <div class="pp-class-lvl">${escapeHtml(className)} ${escapeHtml(levelNum)}</div>
+                <div class="pp-class-lvl">${escapeHtml(className)}${subclassName ? ` (${escapeHtml(subclassName)})` : ''} ${escapeHtml(levelNum)}</div>
               </div>
               <div style="text-align:right;">
                 <div class="pp-brand" style="font-size:11pt;">PATHFINDER</div>
@@ -3567,6 +3665,7 @@ function updateHeritageDropdown() {
                     ${item.consumable ? '&#9744; ' : ''}<strong>${escapeHtml(item.name)}</strong> ${escapeHtml(item.text)}
                   </div>
                 `).join('') || '<div class="pp-note">Standard adventuring gear and weapons.</div>'}
+                ${descBlocksHtml ? `<div class="pp-sec-hdr" style="margin-top:8px;">Background &amp; Features</div>${descBlocksHtml}` : ''}
               </div>
 
               <div>
