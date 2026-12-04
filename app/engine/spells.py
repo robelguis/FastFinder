@@ -883,6 +883,40 @@ def resolve_spellcasting(
             if isinstance(bucket, list) and not any(s.name.lower() == sp.name.lower() for s in bucket):
                 bucket.append(sp)
 
+    # 3. Innate / At-will spells granted by feats (e.g., Arcane Sense -> Detect Magic)
+    if any("arcane sense" in fn for fn in feat_names):
+        detect_rank = 1
+        detect_summary = (
+            "At-will arcane innate spell (1st rank; heightens to 3rd rank if Master in Arcana, "
+            "or 4th rank if Legendary in Arcana): You send out a pulse that registers the presence "
+            "of magic within a 30-foot emanation."
+        )
+        dm_spell = SpellSummary(
+            rank=detect_rank,
+            name="Detect Magic (At-Will)",
+            actions="2 actions",
+            traits=["Arcane", "Concentrate", "Detection", "Manipulate"],
+            range="30-foot emanation",
+            defense="None",
+            description=detect_summary,
+        )
+        if sc is None:
+            int_mod = attribute_mods.get("int", 0)
+            prof_bonus = 2 + level
+            sc = SpellcastingData(
+                tradition="Arcane (Innate)",
+                casting_attribute="INT",
+                spell_dc=10 + prof_bonus + int_mod,
+                spell_attack=prof_bonus + int_mod,
+                cantrips=[],
+                rank_1_spells=[dm_spell],
+                slots=[],
+            )
+        else:
+            existing_names = {s.name.lower() for s in (sc.cantrips + sc.rank_1_spells)}
+            if dm_spell.name.lower() not in existing_names:
+                sc.rank_1_spells.append(dm_spell)
+
     return sc
 
 
