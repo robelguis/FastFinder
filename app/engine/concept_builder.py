@@ -40,16 +40,23 @@ SKILL_NAMES = [
 ]
 
 # --- Druid order detection (deterministic, does not depend on Gemini) ---
-DRUID_ORDERS = ("animal", "leaf", "wild", "storm", "untamed")
+DRUID_ORDERS = ("leaf", "animal", "flame", "stone", "storm", "wave", "wild", "untamed")
 
-# If subclasses.py expects "Animal Order" instead of "Animal", set this to " Order".
-DRUID_ORDER_SUFFIX = ""
+# subclasses.py uses "<Name> Order" (e.g., "Leaf Order", "Animal Order")
+DRUID_ORDER_SUFFIX = " Order"
 
 
 def detect_druid_order(text_lower: str) -> Optional[str]:
-    for o in DRUID_ORDERS:
-        if re.search(rf"\b{o}\s+order\b|\border\s+of\s+the\s+{o}\b|\b{o}\s+druid\b", text_lower):
-            return o.capitalize() + DRUID_ORDER_SUFFIX
+    # Strip parentheticals like "(picking a second druidic order like Animal Order...)" first
+    primary_text = re.sub(r"\([^)]*\)", " ", text_lower)
+    for scope in (primary_text, text_lower):
+        earliest_match: Optional[Tuple[int, str]] = None
+        for o in DRUID_ORDERS:
+            m = re.search(rf"\b{o}\s+order\b|\border\s+of\s+(?:the\s+)?{o}\b|\b{o}\s+druid\b", scope)
+            if m and (earliest_match is None or m.start() < earliest_match[0]):
+                earliest_match = (m.start(), o.capitalize() + DRUID_ORDER_SUFFIX)
+        if earliest_match:
+            return earliest_match[1]
     return None
 
 
@@ -316,6 +323,13 @@ USER CONCEPT: "{concept_text}"
         if not spec.archetype and "assassin" in text_lower:
             spec.archetype = "Assassin Dedication"
         spec.char_name = llm_data.get("char_name") or None
+        if not spec.char_name:
+            m_lead_name = re.match(r"^([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,3})\s*,\s*(?:level|lvl|l)\s*\d{1,2}\b", text)
+            if m_lead_name:
+                spec.char_name = m_lead_name.group(1).strip()
+        m_deity = re.search(r"\b(?:and|with|deity\s*:?)\s+([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,2})\s+deity\b", text)
+        if m_deity and not spec.deity:
+            spec.deity = m_deity.group(1).strip()
 
         # 1. Explicit level extraction ("level 6", "lvl 5", "L4")
         lvl_match = re.search(r"\b(?:level|lvl|l)\s*(\d{1,2})\b", text_lower)
@@ -496,13 +510,13 @@ USER CONCEPT: "{concept_text}"
                 else:
                     spec.archetype = "Beastmaster"
 
-        # 4b. Druid order: explicit text beats Gemini, and Gemini beats random
+        # 4b. Druid order: explicit primary text beats Gemini, and Gemini beats random
         if (spec.character_class or "").lower() == "druid":
             explicit_order = detect_druid_order(text_lower)
             if explicit_order:
                 spec.subclass = explicit_order
             elif spec.subclass:
-                cleaned = re.sub(r"\s*order\s*$", "", spec.subclass, flags=re.I).strip().title()
+                cleaned = re.sub(r"^order\s+of\s+(?:the\s+)?|\s*order\s*$", "", spec.subclass, flags=re.I).strip().title()
                 spec.subclass = cleaned + DRUID_ORDER_SUFFIX
             elif re.search(r"\banimal companion\b", text_lower):
                 spec.subclass = "Animal" + DRUID_ORDER_SUFFIX
