@@ -1630,6 +1630,138 @@ _GRANTED_SKILL_FEAT_RE = re.compile(
     r"\bgains?\s+the\s+([A-Z][A-Za-z0-9\'\-\s]+?)\s+skill\s+feat\b"
 )
 
+_DRUID_ORDER_KEYWORDS = {
+    "animal order": ["animal", "companion", "beast"],
+    "flame order": ["flame", "fire", "wildfire"],
+    "leaf order": ["leaf", "leshy", "plant", "seedpod"],
+    "stone order": ["stone", "earth", "crushing ground"],
+    "storm order": ["storm", "lightning", "tempest", "wind"],
+    "wave order": ["wave", "water", "ocean", "tide", "surf"],
+    "wild order": ["wild", "wild shape", "morph", "polymorph"],
+}
+
+def _resolve_order_explorer_feats(
+    chosen_feats: list,
+    all_feats_catalog: list,
+    primary_subclass: Optional[str],
+    level: int,
+) -> None:
+    if not chosen_feats:
+        return
+
+    explorer_entries = [
+        f for f in chosen_feats
+        if str(getattr(f, "name", None) or (f.get("name") if isinstance(f, dict) else "") or "").strip().lower().startswith("order explorer")
+    ]
+    if not explorer_entries:
+        return
+
+    # Collect druid orders from SUBCLASS_OPTIONS if available, else fallback list
+    order_names: List[str] = []
+    try:
+        from app.engine.subclasses import SUBCLASS_OPTIONS
+        druid_opts = (SUBCLASS_OPTIONS.get("druid") or {}).get("options") or []
+        for opt in druid_opts:
+            oname = str((opt.get("name") if isinstance(opt, dict) else getattr(opt, "name", "")) or "").strip()
+            if oname and oname.lower() not in {x.lower() for x in order_names}:
+                order_names.append(oname)
+    except Exception:
+        pass
+    if not order_names:
+        order_names = [
+            "Animal Order", "Flame Order", "Leaf Order",
+            "Stone Order", "Storm Order", "Wave Order", "Wild Order",
+        ]
+
+    used_orders = set()
+    if primary_subclass:
+        used_orders.add(str(primary_subclass).strip().lower())
+
+    existing_feat_names = {
+        str(getattr(f, "name", None) or (f.get("name") if isinstance(f, dict) else "") or "").strip().lower()
+        for f in chosen_feats
+    }
+
+    lvl1_druid_feats = []
+    for item in (all_feats_catalog or []):
+        iname = str((item.get("name") if isinstance(item, dict) else getattr(item, "name", "")) or "").strip()
+        if not iname or iname.lower() in existing_feat_names:
+            continue
+        cat_val = str((item.get("category") if isinstance(item, dict) else getattr(item, "category", "")) or "").lower()
+        traits_val = [str(t).lower() for t in ((item.get("traits") if isinstance(item, dict) else getattr(item, "traits", [])) or [])]
+        lvl_val = item.get("level") if isinstance(item, dict) else getattr(item, "level", None)
+        t_lvl_val = item.get("target_level") if isinstance(item, dict) else getattr(item, "target_level", None)
+        eff_lvl = lvl_val if lvl_val is not None else t_lvl_val
+        if ("druid" in cat_val or "druid" in traits_val) and eff_lvl in (1, None):
+            lvl1_druid_feats.append(item)
+
+    additions = []
+    for exp_feat in explorer_entries:
+        candidates = [o for o in order_names if o.lower() not in used_orders]
+        if not candidates:
+            break
+        chosen_order = candidates[0]
+        used_orders.add(chosen_order.lower())
+
+        # Annotate the Order Explorer entry itself so the sheet shows the picked second order
+        cur_name = str(getattr(exp_feat, "name", None) or (exp_feat.get("name") if isinstance(exp_feat, dict) else "Order Explorer")).strip()
+        if chosen_order.lower() not in cur_name.lower() and not isinstance(exp_feat, dict):
+            try:
+                exp_feat.name = f"Order Explorer ({chosen_order})"
+                cur_desc = str(getattr(exp_feat, "description", "") or "")
+                note = f"Chosen Order: {chosen_order}."
+                if note.lower() not in cur_desc.lower():
+                    exp_feat.description = f"{note} {cur_desc}".strip()
+            except Exception:
+                pass
+
+        # Pick a 1st-level druid feat matching the chosen order
+        order_low = chosen_order.lower()
+        keywords = [order_low, order_low.replace(" order", "").strip()] + _DRUID_ORDER_KEYWORDS.get(order_low, [])
+
+        def _score_feat(feat_item: Any) -> int:
+            fname = str((feat_item.get("name") if isinstance(feat_item, dict) else getattr(feat_item, "name", "")) or "").lower()
+            fdesc = str((feat_item.get("description") if isinstance(feat_item, dict) else getattr(feat_item, "description", "")) or "").lower()
+            ftraits = " ".join(str(t).lower() for t in ((feat_item.get("traits") if isinstance(feat_item, dict) else getattr(feat_item, "traits", [])) or []))
+            score = 0
+            for kw in keywords:
+                if kw and kw in fname:
+                    score += 5
+                if kw and kw in ftraits:
+                    score += 3
+                if kw and kw in fdesc:
+                    score += 1
+            return score
+
+        ranked = sorted(
+            [it for it in lvl1_druid_feats if str((it.get("name") if isinstance(it, dict) else getattr(it, "name", "")) or "").strip().lower() not in existing_feat_names],
+            key=_score_feat,
+            reverse=True,
+        )
+        if ranked:
+            picked = ranked[0]
+            p_id = picked.get("id") if isinstance(picked, dict) else getattr(picked, "id", f"order-exp-{len(additions)+1}")
+            p_name = picked.get("name") if isinstance(picked, dict) else getattr(picked, "name", "")
+            p_cost = picked.get("action_cost") if isinstance(picked, dict) else getattr(picked, "action_cost", None)
+            p_traits = list((picked.get("traits") if isinstance(picked, dict) else getattr(picked, "traits", [])) or ["druid"])
+            p_desc = clean_pf2e_text(
+                (picked.get("description") if isinstance(picked, dict) else getattr(picked, "description", "")) or ""
+            )
+            additions.append(
+                FeatSummary(
+                    id=p_id,
+                    name=p_name,
+                    category="Class (Level 1)",
+                    action_cost=safe_action_cost(p_cost),
+                    traits=p_traits,
+                    description=p_desc,
+                )
+            )
+            existing_feat_names.add(str(p_name).strip().lower())
+
+    chosen_feats.extend(additions)
+
+
 def _append_feat_granted_skill_feats(
     chosen_feats: list,
     all_feats_catalog: list,
