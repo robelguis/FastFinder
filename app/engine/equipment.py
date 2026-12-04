@@ -910,8 +910,16 @@ def resolve_equipment(
             ancestry_search_blob += f" {tok}"
 
     ancestry_strikes_to_add: List[Strike] = []
-    if re.search(r"\b(?:automaton|armament|pincer)\b", ancestry_search_blob):
-        if re.search(r"\bpincers?\b", ancestry_search_blob):
+    if re.search(r"\b(?:automaton|armament|pincer|claws?)\b", ancestry_search_blob):
+        wants_pincer = bool(re.search(r"\bpincers?\b", ancestry_search_blob))
+        wants_claw = bool(re.search(r"\bclaws?\b", ancestry_search_blob))
+        if wants_pincer and not wants_claw:
+            pick_pincer = True
+        elif wants_claw and not wants_pincer:
+            pick_pincer = False
+        else:
+            pick_pincer = (hash(f"{ancestry_name or ''}:{heritage_name or ''}:{class_name or ''}") % 2 == 1)
+        if pick_pincer:
             ancestry_strikes_to_add.append(compute_strike(
                 name="Pincer (Automaton Armament)",
                 base_dice="1d6",
@@ -922,7 +930,7 @@ def resolve_equipment(
                 attrs=attrs_map,
                 is_unarmed=True,
             ))
-        elif re.search(r"\b(?:automaton|armament|claws?)\b", ancestry_search_blob):
+        else:
             ancestry_strikes_to_add.append(compute_strike(
                 name="Claw (Automaton Armament)",
                 base_dice="1d4",
@@ -1210,8 +1218,21 @@ def resolve_equipment(
     has_automaton_armament = bool(re.search(r"\bautomaton armament\b", ancestry_search_blob))
     has_pincer_choice = bool(re.search(r"\bpincers?\b", ancestry_search_blob))
     has_claw_choice = bool(re.search(r"\bclaws?\b", ancestry_search_blob))
-    if has_automaton_armament or bool(re.search(r"\b(?:pincer|claw|claws|natural attack|lizardfolk|iruxi)\b", ancestry_search_blob)):
-        if has_pincer_choice and not (has_claw_choice and not has_automaton_armament):
+    already_has_arm_strike = any(
+        any(tok in str(getattr(s, "name", "") or "").lower() for tok in ("claw", "pincer"))
+        for s in (strikes or [])
+    )
+    if not already_has_arm_strike and (has_automaton_armament or bool(re.search(r"\b(?:pincer|claw|claws|natural attack|lizardfolk|iruxi)\b", ancestry_search_blob))):
+        if has_pincer_choice and not has_claw_choice:
+            use_pincer = True
+        elif has_claw_choice and not has_pincer_choice:
+            use_pincer = False
+        elif has_automaton_armament:
+            use_pincer = (hash(f"{ancestry_name or ''}:{heritage_name or ''}:{class_name or ''}") % 2 == 1)
+        else:
+            use_pincer = False
+
+        if use_pincer:
             ancestry_strikes_to_add.append(Strike(
                 name="Pincer (Automaton Armament)" if has_automaton_armament else "Pincer",
                 attack_bonus=base_anc_atk,
