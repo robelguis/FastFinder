@@ -1021,6 +1021,16 @@
             </div>
           </div>
 
+          <div class="sheet-box" id="apparitionSpellsSection" style="display: none; border-left: 3.5px solid #0d9488;">
+            <div class="sheet-box-title" style="background: #115e59;">
+              <span>Apparition Spells</span>
+              <span id="apparitionPracticeMeta" style="font-size: 0.65rem; color: #ccfbf1;"></span>
+            </div>
+            <div class="sheet-box-content">
+              <div id="apparitionSpellsList" style="font-size: 0.74rem; line-height: 1.45; color: #1e293b;"></div>
+            </div>
+          </div>
+
           <div class="sheet-box" id="spellsSection" style="display: none;">
             <div class="sheet-box-title">
               <span>Spellcasting</span>
@@ -2389,6 +2399,38 @@ function updateHeritageDropdown() {
         renderSpellList("focusSpellsList", data.focus_spells.spells);
       } else {
         focusSection.style.display = "none";
+      }
+
+      const apparitionSection = document.getElementById("apparitionSpellsSection");
+      if (apparitionSection) {
+        const clsStr = String(data.class_name || data.class || "").toLowerCase();
+        const isAnimist = clsStr.includes("animist") || (Array.isArray(data.apparition_spells) && data.apparition_spells.length > 0);
+        if (isAnimist) {
+          apparitionSection.style.display = "block";
+          const subLabel = data.subclass_name || data.subclass || "Apparition Attunement";
+          document.getElementById("apparitionPracticeMeta").textContent = `${subLabel} • Divine`;
+          const allFeats = [
+            ...(data.class_feats || []),
+            ...(data.ancestry_feats || []),
+            ...(data.general_feats || []),
+            ...(data.skill_feats || []),
+            ...(data.feats || []),
+          ];
+          const hasWalkTheWilds = allFeats.some(f => /walk the wilds/i.test(String(typeof f === "string" ? f : (f && f.name) || "")));
+          const appSpells = (Array.isArray(data.apparition_spells) && data.apparition_spells.length > 0)
+            ? data.apparition_spells
+            : [
+                "Divine Lance (Apparition Cantrip)",
+                "Guidance (Apparition Cantrip)",
+                "Spirit Blast / Apparition Spell",
+                ...(hasWalkTheWilds ? ["Animal Form (Apparition Repertoire — Walk the Wilds)"] : []),
+              ];
+          document.getElementById("apparitionSpellsList").innerHTML = appSpells
+            .map(sp => `<div style="padding: 0.2rem 0; border-bottom: 1px dashed #cbd5e1;">• ${escapeHtml(String(typeof sp === "string" ? sp : (sp && sp.name) || ""))}</div>`)
+            .join("");
+        } else {
+          apparitionSection.style.display = "none";
+        }
       }
 
       const armorParts = [];
