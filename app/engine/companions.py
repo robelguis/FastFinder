@@ -420,32 +420,44 @@ def resolve_companion(
                 custom_animal_name = "Mouse"
             else:
                 words = concept_text.split()
-                for i, w in enumerate(words):
-                    if w.lower() in ("with", "companion", "pet", "familiar") and i + 1 < len(words):
-                        next_idx = i + 1
-                        # Replace the while loop in resolve_companion's fallback block in companions.py:
-
-                        SKIP_WORDS = {
-                            "a", "an", "the", "large", "big", "huge", "giant", "small", "tiny", "little",
-                            "medium", "strong", "loyal", "fierce", "faithful", "metal", "iron", "steel",
-                            "companion", "pet", "familiar", "leshy", "named", "called", "features",
-                            "explorer", "magic", "passage", "summiting", "flight", "additional",
-                            "lore", "academia", "prescient", "planner", "express", "rider",
-                            "bonded", "specialty", "crafting", "grimm", "plant", "form",
-                            "restorative", "lab", "assistant", "share", "senses",
-                            "archaeologist", "background", "druid", "order", "leaf", "animal",
-                            "gnome", "dragonblood", "deity", "green", "faith", "level",
-                            "feat", "feats", "ancestry", "heritage", "class", "and", "or",
-                        }
-
-                        while next_idx < len(words) and words[next_idx].lower().strip(".,!?:;") in SKIP_WORDS:
-                            next_idx += 1
-                        if next_idx < len(words):
-                            cand = words[next_idx].strip(".,!?:;")
-                            next_tok = words[next_idx + 1].lower().strip(".,!?:;") if next_idx + 1 < len(words) else ""
-                            if cand and cand.lower() not in SKIP_WORDS and next_tok != "background":
-                                custom_animal_name = cand
-                        break
+                # Structural extraction without word lists: look specifically for a noun right
+                # before "companion"/"mount" or right after "pet"/"companion", and reject anything
+                # that is part of a known build term or immediately precedes rule/section nouns.
+                known_terms = {
+                    t.strip().lower()
+                    for t in [
+                        ancestry_name or "",
+                        heritage_name or "",
+                        background_name or "",
+                        subclass_name or "",
+                        class_name or "",
+                        archetype or "",
+                    ] + list(feat_names or [])
+                    if t
+                }
+                role_following_nouns = {
+                    "background", "order", "deity", "domain", "feat", "feats",
+                    "feature", "features", "class", "ancestry", "heritage", "skill",
+                    "skills", "lore", "spell", "spells", "pack", "potion", "elixir",
+                }
+                patterns = [
+                    r"\b([a-z][a-z\-]*)\s+(?:animal\s+)?companion\b",
+                    r"\b([a-z][a-z\-]*)\s+mount\b",
+                    r"\b(?:pet|mount|animal\s+companion)\s+(?:named\s+[a-z0-9'\-]+\s+)?(?:a|an|the)?\s*([a-z][a-z\-]*)\b",
+                ]
+                for pat in patterns:
+                    m = re.search(pat, concept_text.lower())
+                    if not m:
+                        continue
+                    cand = m.group(1).strip(".,!?:;-")
+                    if not cand or len(cand) < 3 or cand in known_terms:
+                        continue
+                    after_match = concept_text.lower()[m.end():].lstrip()
+                    next_word = re.match(r"^([a-z]+)", after_match)
+                    if next_word and next_word.group(1) in role_following_nouns:
+                        continue
+                    custom_animal_name = cand
+                    break
 
         if custom_animal_name.lower() == "beast":
             picked_key = _pick_contextual_species(
