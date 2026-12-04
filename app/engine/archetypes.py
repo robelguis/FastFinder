@@ -593,6 +593,19 @@ _CANONICAL_SKILLS = [
 ]
 
 _CURATED_DEDICATION_GRANTED_ACTIONS: Dict[str, Dict[str, Any]] = {
+    "spirit warrior dedication": {
+        "id": "feat-archetype-overwhelming-combination",
+        "name": "Overwhelming Combination",
+        "category": "Archetype Feature",
+        "action_cost": 1,
+        "traits": ["archetype", "flourish"],
+        "description": (
+            "Make two Strikes against a target within your reach: one with a one-handed melee weapon "
+            "(or a melee weapon with the agile or finesse trait) and one with your fist, in either order. "
+            "Apply your multiple attack penalty to each Strike normally. If both Strikes hit the same target, "
+            "combine their damage for the purpose of its resistances and weaknesses."
+        ),
+    },
     "rogue dedication": {
         "id": "feat-archetype-surprise-attack",
         "name": "Surprise Attack",
