@@ -1643,6 +1643,9 @@ def enforce_weapon_loadout(
     mods: dict,
     cls_name: str,
     strict_only_weapon: bool = False,
+    ancestry_name: Optional[str] = None,
+    feats: Optional[list] = None,
+    concept_text: Optional[str] = None,
 ) -> None:
     if not equipment_loadout or not hasattr(equipment_loadout, "strikes"):
         return
@@ -1751,18 +1754,53 @@ def enforce_weapon_loadout(
 
     # Cap non-natural weapons at 2 while keeping all bespoke and natural attacks
     capped_non_natural = non_natural_strikes[:2]
-    equipment_loadout.strikes = _dedupe_strikes(bespoke_strikes + capped_non_natural + natural_strikes)
+    ancestral_weapon_name: Optional[str] = None
+    if not strict_only_weapon and (ancestry_name or "").strip().lower() == "dwarf":
+        feat_str = " ".join(
+            (getattr(f, "name", None) or (f.get("name") if isinstance(f, dict) else str(f)) or "").lower()
+            for f in (feats or [])
+        )
+        theme_blob = f"{cls_name or ''} {concept_text or ''} {feat_str}".lower()
+        uses_firearm_theme = any(
+            tok in theme_blob
+            for tok in (
+                "gunslinger", "firearm", "pistol", "clan pistol", "rifle",
+                "arquebus", "blunderbuss", "musket", "black powder", "munitions",
+                "way of the", "slinger",
+            )
+        )
+        ancestral_weapon_name = "Clan Pistol" if uses_firearm_theme else "Clan Dagger"
+
+    final_regular_strikes = list(capped_non_natural)
+    if ancestral_weapon_name:
+        anc_low = ancestral_weapon_name.lower()
+        already_present = any(
+            anc_low in _RE_RUNE_PREFIX.sub("", str(getattr(s, "name", None) or (s.get("name") if isinstance(s, dict) else "") or "")).strip().lower()
+            for s in final_regular_strikes
+        )
+        if not already_present:
+            try:
+                anc_strike = _build_weapon_strike_entry(ancestral_weapon_name, level, mods, cls_name, strike_cls)
+                if anc_strike is not None:
+                    final_regular_strikes.append(anc_strike)
+            except Exception:
+                pass
+
+    equipment_loadout.strikes = _dedupe_strikes(bespoke_strikes + final_regular_strikes + natural_strikes)
 
     # Sync equipment_loadout.weapons list cleanly with the non-natural weapons
     if hasattr(equipment_loadout, "weapons") and isinstance(equipment_loadout.weapons, list):
         synced_weapons = []
         seen_w = set()
-        for s in capped_non_natural:
+        for s in final_regular_strikes:
             raw_n = str(getattr(s, "name", None) or (s.get("name") if isinstance(s, dict) else "") or "").strip()
             clean_n = _RE_RUNE_PREFIX.sub("", raw_n).strip()
             if clean_n and clean_n.lower() not in seen_w:
                 seen_w.add(clean_n.lower())
                 synced_weapons.append(EqItem(name=clean_n))
+        if ancestral_weapon_name and ancestral_weapon_name.lower() not in seen_w:
+            seen_w.add(ancestral_weapon_name.lower())
+            synced_weapons.append(EqItem(name=ancestral_weapon_name))
         equipment_loadout.weapons = synced_weapons
 
 
@@ -2889,7 +2927,18 @@ class PF2eGenerator:
                 mods,
                 cls["name"],
                 strict_only_weapon=strict_only_weapon,
+                ancestry_name=anc.get("name") if isinstance(anc, dict) else getattr(anc, "name", None),
+                feats=chosen_feats,
+                concept_text=concept_text,
             )
+            if any(
+                "clan pistol" in str(getattr(w, "name", None) or (w.get("name") if isinstance(w, dict) else w) or "").lower()
+                for w in (getattr(equipment_loadout, "weapons", None) or [])
+            ):
+                try:
+                    sync_ammo_to_weapons(equipment_loadout)
+                except Exception:
+                    pass
 
         apply_background_starting_package(
             bg_desc=background_description or "",
