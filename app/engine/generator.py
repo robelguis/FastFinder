@@ -959,7 +959,7 @@ def apply_feat_granted_lores(all_skills: list, chosen_feats: list, level: int, i
                         pass
 
 
-def resolve_feat_subchoices(feat_name: str, existing_feat_names: set, active_deity_name: Optional[str] = None) -> str:
+def resolve_feat_subchoices(feat_name: str, existing_feat_names: set, active_deity_name: Optional[str] = None, context_desc: str = "") -> str:
     fn_lower = feat_name.lower()
     if "(" in feat_name:
         return feat_name
@@ -978,6 +978,24 @@ def resolve_feat_subchoices(feat_name: str, existing_feat_names: set, active_dei
         if any("sanctified soul" in (fn or "").lower() for fn in existing_feat_names):
             return ""
         return f"{feat_name} (Holy)"
+
+    if "terrain expertise" in fn_lower:
+        taken = {
+            fn.split("(")[-1].replace(")", "").strip().title()
+            for fn in existing_feat_names
+            if "terrain expertise" in fn.lower() and "(" in fn
+        }
+        ctx_low = (context_desc or "").lower()
+        explicit_terrain = None
+        for t in TERRAIN_TYPES:
+            if re.search(rf"\b{re.escape(t.lower())}s?\b", ctx_low) and t not in taken:
+                explicit_terrain = t
+                break
+        if explicit_terrain:
+            return f"{feat_name} ({explicit_terrain})"
+        available = [t for t in TERRAIN_TYPES if t not in taken]
+        chosen = random.choice(available or TERRAIN_TYPES)
+        return f"{feat_name} ({chosen})"
 
     if "wilderness spotter" in fn_lower:
         taken = {
@@ -3936,7 +3954,7 @@ class PF2eGenerator:
         if bg_feat_name and bg_feat_name.lower() not in added_feat_names:
             matched_bg_def = next((f for f in self.feats if f["name"].lower() == bg_feat_name.lower()), None)
             if matched_bg_def:
-                resolved_bg_name = resolve_feat_subchoices(matched_bg_def["name"], {cf.name for cf in chosen_feats})
+                resolved_bg_name = resolve_feat_subchoices(matched_bg_def["name"], {cf.name for cf in chosen_feats}, context_desc=bg_desc)
                 chosen_feats.append(FeatSummary(
                     id=matched_bg_def["id"],
                     name=resolved_bg_name,
