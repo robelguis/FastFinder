@@ -1565,6 +1565,64 @@ _GAIN_UNARMED_RE = re.compile(
 )
 
 
+
+_GRANTED_SKILL_FEAT_RE = re.compile(
+    r"\bgains?\s+the\s+([A-Z][A-Za-z0-9\'\-\s]+?)\s+skill\s+feat\b"
+)
+
+def _append_feat_granted_skill_feats(
+    chosen_feats: list,
+    all_feats_catalog: list,
+    level: int,
+) -> None:
+    if not chosen_feats:
+        return
+    existing_low = {
+        str(getattr(f, "name", None) or (f.get("name") if isinstance(f, dict) else "") or "").strip().lower()
+        for f in chosen_feats
+    }
+    catalog_by_low = {}
+    for item in (all_feats_catalog or []):
+        iname = str((item.get("name") if isinstance(item, dict) else getattr(item, "name", "")) or "").strip()
+        if iname and iname.lower() not in catalog_by_low:
+            catalog_by_low[iname.lower()] = item
+
+    additions = []
+    for f in list(chosen_feats):
+        desc = str(getattr(f, "description", None) or (f.get("description") if isinstance(f, dict) else "") or "")
+        for m in _GRANTED_SKILL_FEAT_RE.finditer(desc):
+            granted_name = re.sub(r"\s+", " ", m.group(1).strip())
+            g_low = granted_name.lower()
+            if not g_low or g_low in existing_low or any(a.name.lower() == g_low for a in additions):
+                continue
+            cat = catalog_by_low.get(g_low)
+            if cat is not None:
+                c_id = cat.get("id") if isinstance(cat, dict) else getattr(cat, "id", f"granted-sf-{g_low}")
+                c_name = cat.get("name") if isinstance(cat, dict) else getattr(cat, "name", granted_name)
+                c_cost = cat.get("action_cost") if isinstance(cat, dict) else getattr(cat, "action_cost", None)
+                c_traits = list((cat.get("traits") if isinstance(cat, dict) else getattr(cat, "traits", [])) or ["skill"])
+                c_desc = clean_pf2e_text(
+                    (cat.get("description") if isinstance(cat, dict) else getattr(cat, "description", "")) or ""
+                )
+            else:
+                c_id = f"granted-sf-{g_low}"
+                c_name = granted_name
+                c_cost = None
+                c_traits = ["skill"]
+                c_desc = f"Granted skill feat: {granted_name}."
+            additions.append(
+                FeatSummary(
+                    id=c_id,
+                    name=c_name,
+                    category=f"Skill (Level {level})",
+                    action_cost=safe_action_cost(c_cost),
+                    traits=c_traits,
+                    description=c_desc,
+                )
+            )
+    chosen_feats.extend(additions)
+
+
 def _extract_natural_strikes_from_build(
     anc: Any,
     heritage_name: Optional[str],
@@ -2951,6 +3009,8 @@ class PF2eGenerator:
             if isinstance(sp_obj, dict) and sp_obj.get("name"):
                 if sp_obj["name"] not in deity_summary.domain_spells:
                     deity_summary.domain_spells.insert(0, sp_obj["name"])
+
+        _append_feat_granted_skill_feats(chosen_feats, getattr(self, "feats", []), level)
 
         if equipment_loadout is not None and hasattr(equipment_loadout, "strikes"):
             _strike_cls = type(equipment_loadout.strikes[0]) if equipment_loadout.strikes else Strike
