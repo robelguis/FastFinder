@@ -428,7 +428,7 @@ def resolve_companion(
                         SKIP_WORDS = {
                             "a", "an", "the", "large", "big", "huge", "giant", "small", "tiny", "little",
                             "medium", "strong", "loyal", "fierce", "faithful", "metal", "iron", "steel",
-                            "companion", "pet", "familiar", "leshy", "named", "called",
+                            "companion", "pet", "familiar", "leshy", "named", "called", "features",
                             "archaeologist", "background", "druid", "order", "leaf", "animal",
                             "gnome", "dragonblood", "deity", "green", "faith", "level",
                             "feat", "feats", "ancestry", "heritage", "class", "and", "or",
@@ -438,7 +438,6 @@ def resolve_companion(
                             next_idx += 1
                         if next_idx < len(words):
                             cand = words[next_idx].strip(".,!?:;")
-                            # Avoid treating "<word> background" as a companion species
                             next_tok = words[next_idx + 1].lower().strip(".,!?:;") if next_idx + 1 < len(words) else ""
                             if cand and cand.lower() not in SKIP_WORDS and next_tok != "background":
                                 custom_animal_name = cand
