@@ -574,25 +574,33 @@ def sync_feat_partners(
         if not any("plant" in (p.creature_type or "").lower() for p in partners):
             _append_unique(resolve_plant_companion(level=level))
 
-    # 4. Animal Companion / Mounts / Faithful Steed / Beastmaster / Cavalier
-    animal_triggers = ("animal companion", "mature animal companion", "mount", "bonded animal")
+    # 4. Animal Companion / Mounts / Faithful Steed / Beastmaster / Cavalier / Bonded Animal
+    animal_triggers = ("animal companion", "mature animal companion", "mount")
     steed_triggers = ("faithful steed", "knight's steed")
     animal_arch_triggers = ("beastmaster", "cavalier", "mammoth lord")
     is_kineticist = cls_lower == "kineticist"
     has_steed_feat = any(st in all_feat_str for st in steed_triggers) or cls_lower == "champion"
+    has_bonded_animal = "bonded animal" in feat_names
     is_druid_animal_order = (
         (cls_lower == "druid" or (level >= 2 and "druid" in arch_str))
-        and "selected druidic order: animal" in all_feat_str
+        and (
+            "selected druidic order: animal" in all_feat_str
+            or "order explorer (animal" in all_feat_str
+            or "chosen order: animal" in " ".join((getattr(f, "description", "") or "").lower() for f in (chosen_feats or []))
+        )
     )
     has_animal_arch = level >= 2 and any(ar in arch_str for ar in animal_arch_triggers)
-
-    has_construct_partner = any("construct" in (p.creature_type or "").lower() for p in partners)
-    if (not is_kineticist or is_druid_animal_order or has_animal_arch) and not has_construct_partner and (
+    has_primary_animal_source = (
         any(tr in all_feat_str for tr in animal_triggers)
         or any(st in all_feat_str for st in steed_triggers)
         or cls_lower == "ranger"
         or is_druid_animal_order
         or has_animal_arch
+    )
+
+    has_construct_partner = any("construct" in (p.creature_type or "").lower() for p in partners)
+    if (not is_kineticist or is_druid_animal_order or has_animal_arch) and not has_construct_partner and (
+        has_primary_animal_source or has_bonded_animal
     ):
         if not any(is_animal_partner(p) for p in partners):
             comp = resolve_companion(
@@ -600,7 +608,7 @@ def sync_feat_partners(
                 feats=chosen_feats,
                 archetype=archetype_name if (archetype_name and level >= 2) else None,
                 level=level,
-                force_qualify=is_druid_animal_order,
+                force_qualify=is_druid_animal_order or has_bonded_animal,
                 concept_text=concept_text,
                 ancestry_name=ancestry_name,
                 heritage_name=heritage_name,
@@ -611,7 +619,27 @@ def sync_feat_partners(
                 if has_steed_feat:
                     comp.name = "Faithful Steed"
                     comp.creature_type = "Animal Companion"
+                elif has_bonded_animal and not has_primary_animal_source:
+                    comp.sub_type = "Bonded Animal (Player Choice)"
                 _append_unique(comp)
+
+        # If both a primary Animal Companion source AND Bonded Animal exist, surface Bonded Animal as an additional selectable option
+        if has_primary_animal_source and has_bonded_animal and not any("bonded animal" in (p.sub_type or "").lower() for p in partners):
+            bonded_opt = resolve_companion(
+                class_name=class_name,
+                feats=chosen_feats,
+                archetype=None,
+                level=level,
+                force_qualify=True,
+                concept_text=None,
+                ancestry_name=ancestry_name,
+                heritage_name=heritage_name,
+                background_name=background_name,
+                subclass_name=subclass_name,
+            )
+            if bonded_opt:
+                bonded_opt.sub_type = "Bonded Animal (Player Choice)"
+                _append_unique(bonded_opt)
 
     # 5. Familiars & Pets
     has_marine_ally = "marine ally" in feat_names
@@ -3071,7 +3099,7 @@ class PF2eGenerator:
             concept_text=concept_text,
             ancestry_name=anc_label,
             heritage_name=heritage_name or "",
-            background_name="",
+            background_name=background_name or "",
             subclass_name=sub_name or "",
         )
 
