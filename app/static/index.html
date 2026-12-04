@@ -3680,7 +3680,9 @@ function updateHeritageDropdown() {
                 <table class="pp-kv-table" style="margin-bottom:5px;">
                   <tr><td class="pp-kv-key">Bulk</td><td>${escapeHtml(String(eq.bulk_summary || `Maximum: ${5 + (parseInt(strVal, 10) || 0)} Bulk`))}</td></tr>
                   <tr><td class="pp-kv-key">Worn</td><td>${escapeHtml(wornList.filter(Boolean).join(', ') || '—')}</td></tr>
-                  <tr><td class="pp-kv-key">Stowed</td><td>${escapeHtml(stowedList.join(', ') || '—')}</td></tr>
+                  ${stowedList.length
+                    ? stowedList.map((item, idx) => `<tr><td class="pp-kv-key">${idx === 0 ? 'Stowed' : ''}</td><td>${escapeHtml(item)}</td></tr>`).join('')
+                    : '<tr><td class="pp-kv-key">Stowed</td><td>—</td></tr>'}
                   <tr><td class="pp-kv-key">Wealth</td><td>${escapeHtml(wealthText)}</td></tr>
                 </table>
 
