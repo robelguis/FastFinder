@@ -2976,7 +2976,7 @@ class PF2eGenerator:
                 feats=chosen_feats,
                 concept_text=concept_text,
               )
-              _annotate_cognitive_crossover_feats(chosen_feats, skills)
+            _annotate_cognitive_crossover_feats(chosen_feats, skills)
             if any(
                 "clan pistol" in str(getattr(w, "name", None) or (w.get("name") if isinstance(w, dict) else w) or "").lower()
                 for w in (getattr(equipment_loadout, "weapons", None) or [])
