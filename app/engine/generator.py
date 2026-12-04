@@ -1636,6 +1636,51 @@ def _extract_natural_strikes_from_build(
     return built
 
 
+
+_COGNITIVE_CROSSOVER_SKILLS = [
+    "Arcana", "Crafting", "Lore", "Medicine", "Nature", "Occultism", "Religion", "Society"
+]
+
+def _annotate_cognitive_crossover_feats(feats_list: list, skills_list: list) -> None:
+    if not feats_list:
+        return
+    trained_or_better = []
+    for s in (skills_list or []):
+        s_name = str(s.get("name") if isinstance(s, dict) else getattr(s, "name", "") or "").strip()
+        s_rank = int(s.get("rank", 0) if isinstance(s, dict) else getattr(s, "rank", 0) or 0)
+        if s_name and s_rank >= 2:
+            trained_or_better.append(s_name)
+    picked: list[str] = []
+    for cand in _COGNITIVE_CROSSOVER_SKILLS:
+        matched = next((t for t in trained_or_better if t.lower() == cand.lower() or cand.lower() in t.lower()), None)
+        if matched and matched not in picked:
+            picked.append(matched)
+        if len(picked) == 2:
+            break
+    for cand in _COGNITIVE_CROSSOVER_SKILLS:
+        if len(picked) >= 2:
+            break
+        if cand not in picked:
+            picked.append(cand)
+    chosen_label = f"Chosen Skills: {picked[0]}, {picked[1]}"
+    for f in feats_list:
+        fname = str(f.get("name") if isinstance(f, dict) else getattr(f, "name", "") or "")
+        if "cognitive crossover" in fname.lower():
+            if isinstance(f, dict):
+                desc = str(f.get("description") or "")
+                if "chosen skills:" not in desc.lower():
+                    f["description"] = f"{desc} [{chosen_label}]".strip()
+                f["chosen_skills"] = picked
+            else:
+                desc = str(getattr(f, "description", "") or "")
+                if "chosen skills:" not in desc.lower():
+                    try:
+                        setattr(f, "description", f"{desc} [{chosen_label}]".strip())
+                        setattr(f, "chosen_skills", picked)
+                    except Exception:
+                        pass
+
+
 def enforce_weapon_loadout(
     equipment_loadout: Any,
     deity_summary: Optional[DeitySummary],
@@ -2927,7 +2972,8 @@ class PF2eGenerator:
                 mods,
                 cls["name"],
                 strict_only_weapon=strict_only_weapon,
-                ancestry_name=anc.get("name") if isinstance(anc, dict) else getattr(anc, "name", None),
+                ancestry_name=anc.get("name")
+            _annotate_cognitive_crossover_feats(chosen_feats, skills) if isinstance(anc, dict) else getattr(anc, "name", None),
                 feats=chosen_feats,
                 concept_text=concept_text,
             )

@@ -1207,11 +1207,13 @@ def resolve_equipment(
 
     base_anc_atk = 2 + lvl + max(str_mod, dex_mod)
     ancestry_strikes_to_add = []
-    is_automaton_like = bool(re.search(r"\b(?:automaton|automaton armament)\b", ancestry_search_blob))
-    if is_automaton_like or bool(re.search(r"\b(?:pincer|claw|claws|natural attack|lizardfolk|iruxi)\b", ancestry_search_blob)):
-        if "pincer" in ancestry_search_blob:
+    has_automaton_armament = bool(re.search(r"\bautomaton armament\b", ancestry_search_blob))
+    has_pincer_choice = bool(re.search(r"\bpincers?\b", ancestry_search_blob))
+    has_claw_choice = bool(re.search(r"\bclaws?\b", ancestry_search_blob))
+    if has_automaton_armament or bool(re.search(r"\b(?:pincer|claw|claws|natural attack|lizardfolk|iruxi)\b", ancestry_search_blob)):
+        if has_pincer_choice and not (has_claw_choice and not has_automaton_armament):
             ancestry_strikes_to_add.append(Strike(
-                name="Pincer (Automaton Armament)" if is_automaton_like else "Pincer",
+                name="Pincer (Automaton Armament)" if has_automaton_armament else "Pincer",
                 attack_bonus=base_anc_atk,
                 map_second=base_anc_atk - 5,
                 map_third=base_anc_atk - 10,
@@ -1219,9 +1221,9 @@ def resolve_equipment(
                 damage_type="Piercing",
                 traits=["brawling", "grapple", "unarmed"]
             ))
-        else:
+        elif has_automaton_armament or has_claw_choice or "lizardfolk" in ancestry_search_blob or "iruxi" in ancestry_search_blob:
             ancestry_strikes_to_add.append(Strike(
-                name="Claw (Automaton Armament)" if is_automaton_like else "Claw",
+                name="Claw (Automaton Armament)" if has_automaton_armament else "Claw",
                 attack_bonus=base_anc_atk,
                 map_second=base_anc_atk - 4,
                 map_third=base_anc_atk - 8,
