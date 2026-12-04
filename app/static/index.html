@@ -2162,20 +2162,46 @@ function updateHeritageDropdown() {
       const reactionFeats = [];
       const passiveFeats = [];
 
-      (data.feats || []).forEach(f => {
-        const rawCost = (f.action_cost || '').toString().trim().toLowerCase();
-        const descLow = (f.description || '').toLowerCase();
-        const catLow = (f.category || '').toString().trim().toLowerCase();
-        const traitList = (f.traits || []).map(t => String(t).toLowerCase());
-        const isSkillFeat = catLow.startsWith('skill') || traitList.includes('skill');
-        if (rawCost.includes('reaction') || rawCost === 'r' || descLow.startsWith('trigger:')) {
-          reactionFeats.push(f);
-        } else if (!isSkillFeat && (rawCost.includes('free') || rawCost === 'f' || ['1', '2', '3', '1 action', '2 actions', '3 actions', '1 to 3 actions'].includes(rawCost))) {
-          actionFeats.push(f);
-        } else {
-          passiveFeats.push(f);
-        }
-      });
+      const normalizeActionCost = (val) => {
+          if (val === 0 || val === '0') return 'free';
+          if (val === null || val === undefined) return '';
+          return String(val).trim().toLowerCase();
+        };
+
+        const hasActionCost = (costStr) => {
+          if (!costStr) return false;
+          if (['1', '2', '3', '1 action', '2 actions', '3 actions', '1 to 2 actions', '1 to 3 actions', '2 to 3 actions'].includes(costStr)) {
+            return true;
+          }
+          return /^\d+(\s+to\s+\d+)?\s+actions?$/.test(costStr);
+        };
+
+        const hasFreeActionCost = (costStr) => {
+          return costStr === 'f' || costStr === 'free' || costStr.includes('free action');
+        };
+
+        const hasReactionCost = (costStr, descStr) => {
+          return costStr === 'r' || costStr.includes('reaction') || /^\s*trigger\s*:/i.test(descStr);
+        };
+
+        const grantsActionInDesc = (descStr) => {
+          return /\byou gain the\b[^.]{0,90}\b(action|activity|flourish|stance)\b/i.test(descStr)
+            || /\b(one|two|three)\s+actions?\b[^.]{0,60}\b(stride|strike|step|interact|seek|cast a spell)\b/i.test(descStr);
+        };
+
+        (data.feats || []).forEach(f => {
+          const rawCost = normalizeActionCost(f.action_cost);
+          const descRaw = String(f.description || '');
+          const descLow = descRaw.toLowerCase();
+
+          if (hasReactionCost(rawCost, descLow)) {
+            reactionFeats.push(f);
+          } else if (hasActionCost(rawCost) || hasFreeActionCost(rawCost) || grantsActionInDesc(descLow)) {
+            actionFeats.push(f);
+          } else {
+            passiveFeats.push(f);
+          }
+        });
 
       const renderFeatCard = (f, badgeText, badgeBg, badgeColor) => {
         const card = document.createElement('div');
@@ -2237,8 +2263,21 @@ function updateHeritageDropdown() {
         actionsSec.style.display = 'block';
         document.getElementById('actionsCountBadge').textContent = `${displayActions.length} ACTIVE`;
         displayActions.forEach(f => {
-          const c = (f.action_cost || '').toString().trim();
-          const label = c.toLowerCase().includes('free') ? 'Free Action' : `${c} Action${c === '1' ? '' : 's'}`;
+            const rawBadgeVal = (f.action_cost === 0 || f.action_cost === '0')
+              ? 'Free'
+              : (f.action_cost === null || f.action_cost === undefined ? '' : String(f.action_cost).trim());
+            const cLow = rawBadgeVal.toLowerCase();
+            let label = 'Action';
+            if (!rawBadgeVal || cLow === 'none') {
+              label = 'Granted Action';
+            } else if (cLow === 'f' || cLow.includes('free')) {
+              label = 'Free Action';
+            } else if (/action/i.test(rawBadgeVal)) {
+              label = rawBadgeVal.replace(/\bactions?\b/i, m => m.charAt(0).toUpperCase() + m.slice(1).toLowerCase());
+            } else {
+              label = `${rawBadgeVal} Action${rawBadgeVal === '1' ? '' : 's'}`;
+            }
+
           actionsBox.appendChild(renderFeatCard(f, label, '#dbeafe', '#1e40af'));
         });
       } else {
