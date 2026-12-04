@@ -1328,12 +1328,43 @@ def resolve_equipment(
     formatted_wealth = f"{remaining_gp} GP, {sp} SP, {cp} CP"
     wealth = Wealth(pp=0, gp=remaining_gp, sp=sp, cp=cp, formatted=formatted_wealth)
 
-    if lvl == 1 and not requested_weapons and strikes:
-        def _is_rng_strike(st) -> bool:
-            nm = str(getattr(st, "name", "") or "").lower()
-            tr = " ".join(str(t).lower() for t in (getattr(st, "traits", None) or []))
-            return "range " in tr or any(k in nm for k in ("bow", "crossbow", "sling", "pistol", "musket", "rifle", "blunderbuss", "blowgun", "dart"))
+    def _is_rng_strike(st) -> bool:
+        nm = str(getattr(st, "name", "") or "").lower()
+        tr = " ".join(str(t).lower() for t in (getattr(st, "traits", None) or []))
+        return (
+            "range " in tr
+            or "thrown" in tr
+            or any(k in nm for k in ("bow", "crossbow", "sling", "pistol", "musket", "rifle", "blunderbuss", "blowgun", "dart", "javelin", "dagger"))
+        )
 
+    # Ensure any ranged weapon in `weapons` has a corresponding strike in `strikes`
+    existing_strike_names = {str(getattr(s, "name", "") or "").lower() for s in strikes}
+    for w in (weapons or []):
+        w_name = str(w.get("name", "") if isinstance(w, dict) else getattr(w, "name", "") or "").strip()
+        if not w_name:
+            continue
+        w_traits = w.get("traits", []) if isinstance(w, dict) else (getattr(w, "traits", None) or [])
+        w_blob = f"{w_name.lower()} {' '.join(str(t).lower() for t in w_traits)}"
+        if any(tok in w_blob for tok in ("bow", "crossbow", "sling", "pistol", "musket", "rifle", "blunderbuss", "blowgun", "dart", "javelin", "range ", "thrown")):
+            if not any(w_name.lower() in en or en in w_name.lower() for en in existing_strike_names):
+                w_dice = (w.get("dice") or w.get("damage_dice") or "1d6") if isinstance(w, dict) else (getattr(w, "damage_dice", None) or "1d6")
+                w_dtype = (w.get("type") or w.get("damage_type") or "Piercing") if isinstance(w, dict) else (getattr(w, "damage_type", None) or "Piercing")
+                w_spec = w if isinstance(w, dict) else {"name": w_name, "dice": w_dice, "type": w_dtype, "traits": list(w_traits) or ["Range 60 ft"]}
+                added_rng = compute_strike(
+                    name=w_name,
+                    base_dice=w_dice,
+                    damage_type=w_dtype,
+                    traits=list(w_traits) or ["Range 60 ft"],
+                    level=lvl,
+                    class_name=class_name,
+                    attrs=attrs_map,
+                    is_unarmed=False,
+                    weapon_entry=w_spec,
+                )
+                strikes.append(added_rng)
+                existing_strike_names.add(w_name.lower())
+
+    if not requested_weapons and strikes:
         non_nat = [s for s in strikes if not getattr(s, "is_unarmed", False)]
         if non_nat and not _is_rng_strike(non_nat[0]) and not any(_is_rng_strike(s) for s in non_nat[1:]):
             rng_spec = (
@@ -1352,12 +1383,17 @@ def resolve_equipment(
                 is_unarmed=False,
                 weapon_entry=rng_spec,
             )
-            if len(non_nat) >= 2:
-                idx2 = strikes.index(non_nat[1])
-                strikes[idx2] = rng_st
+            if lvl == 1:
+                if len(non_nat) >= 2:
+                    idx2 = strikes.index(non_nat[1])
+                    strikes[idx2] = rng_st
+                else:
+                    strikes.append(rng_st)
+                weapons = [Item(name=format_runed_weapon_name(s.name, lvl), bulk="1", cost_sp=10) for s in [non_nat[0], rng_st]]
             else:
                 strikes.append(rng_st)
-            weapons = [Item(name=format_runed_weapon_name(s.name, lvl), bulk="1", cost_sp=10) for s in [non_nat[0], rng_st]]
+                if not any(rng_spec["name"].lower() in str(getattr(w, "name", "") or "").lower() for w in weapons):
+                    weapons.append(Item(name=format_runed_weapon_name(rng_spec["name"], lvl), bulk="1", cost_sp=10))
 
     sync_ammo_to_weapons(weapons, strikes, consumables)
 
