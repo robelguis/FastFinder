@@ -1410,6 +1410,86 @@ def resolve_equipment(
     return loadout, calculated_ac, shield_bonus
 
 
+
+def _ensure_melee_and_ranged_strikes(
+    weapons_list,
+    strikes_list,
+    consumables_list,
+    lvl: int,
+    class_name: str,
+    attrs_map: dict,
+    has_martial_prof: bool,
+) -> list:
+    """Invariant: guarantee at least one melee strike and one ranged strike exist."""
+    def _is_ranged_entry(item) -> bool:
+        if isinstance(item, dict):
+            if item.get("range") is not None:
+                return True
+            nm = str(item.get("name") or "").lower()
+            tr = " ".join(str(t).lower() for t in (item.get("traits") or []))
+            rng_inc = str(item.get("range_increment") or "")
+        else:
+            nm = str(getattr(item, "name", "") or "").lower()
+            tr = " ".join(str(t).lower() for t in (getattr(item, "traits", None) or []))
+            rng_inc = str(getattr(item, "range_increment", "") or "")
+        if rng_inc and rng_inc.lower() not in ("none", "0", ""):
+            return True
+        return (
+            "range " in tr
+            or "thrown" in tr
+            or "volley" in tr
+            or any(k in nm for k in ("bow", "crossbow", "sling", "pistol", "musket", "rifle", "blunderbuss", "blowgun", "dart", "javelin"))
+        )
+
+    has_melee = any(not _is_ranged_entry(s) for s in (strikes_list or []))
+    has_ranged = any(_is_ranged_entry(s) for s in (strikes_list or []))
+
+    if not has_melee:
+        melee_spec = (
+            {"name": "Longsword", "dice": "1d8", "type": "Slashing", "traits": ["Versatile P"]}
+            if has_martial_prof
+            else {"name": "Club", "dice": "1d6", "type": "Bludgeoning", "traits": ["Thrown 10 ft"]}
+        )
+        melee_st = compute_strike(
+            name=melee_spec["name"],
+            base_dice=melee_spec["dice"],
+            damage_type=melee_spec["type"],
+            traits=melee_spec["traits"],
+            level=lvl,
+            class_name=class_name,
+            attrs=attrs_map,
+            is_unarmed=False,
+            weapon_entry=melee_spec,
+        )
+        strikes_list.insert(0, melee_st)
+        if not any(melee_spec["name"].lower() in str(getattr(w, "name", "") or "").lower() for w in (weapons_list or [])):
+            weapons_list.insert(0, Item(name=format_runed_weapon_name(melee_spec["name"], lvl), bulk="1", cost_sp=10))
+
+    if not has_ranged:
+        rng_spec = (
+            {"name": "Shortbow", "dice": "1d6", "type": "Piercing", "traits": ["Deadly d10", "Range 60 ft"]}
+            if has_martial_prof
+            else {"name": "Crossbow", "dice": "1d8", "type": "Piercing", "traits": ["Range 120 ft", "Reload 1"]}
+        )
+        rng_st = compute_strike(
+            name=rng_spec["name"],
+            base_dice=rng_spec["dice"],
+            damage_type=rng_spec["type"],
+            traits=rng_spec["traits"],
+            level=lvl,
+            class_name=class_name,
+            attrs=attrs_map,
+            is_unarmed=False,
+            weapon_entry=rng_spec,
+        )
+        strikes_list.append(rng_st)
+        if not any(rng_spec["name"].lower() in str(getattr(w, "name", "") or "").lower() for w in (weapons_list or [])):
+            weapons_list.append(Item(name=format_runed_weapon_name(rng_spec["name"], lvl), bulk="1", cost_sp=10))
+
+    sync_ammo_to_weapons(weapons_list, strikes_list, consumables_list)
+    return weapons_list
+
+
 def sync_ammo_to_weapons(weapons_list, strikes_list, consumables_list) -> None:
     """Keep only ammunition matching equipped ranged weapons and add missing ammo."""
     if consumables_list is None:
