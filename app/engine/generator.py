@@ -2972,11 +2972,11 @@ class PF2eGenerator:
                 mods,
                 cls["name"],
                 strict_only_weapon=strict_only_weapon,
-                ancestry_name=anc.get("name")
-            _annotate_cognitive_crossover_feats(chosen_feats, skills) if isinstance(anc, dict) else getattr(anc, "name", None),
+                  ancestry_name=anc.get("name") if isinstance(anc, dict) else getattr(anc, "name", None),
                 feats=chosen_feats,
                 concept_text=concept_text,
-            )
+              )
+              _annotate_cognitive_crossover_feats(chosen_feats, skills)
             if any(
                 "clan pistol" in str(getattr(w, "name", None) or (w.get("name") if isinstance(w, dict) else w) or "").lower()
                 for w in (getattr(equipment_loadout, "weapons", None) or [])
