@@ -3307,19 +3307,7 @@ class PF2eGenerator:
         _resolve_order_explorer_feats(
             chosen_feats,
             getattr(self, "feats", []),
-            (
-
-                subclass_data.get("name") if isinstance(subclass_data, dict)
-
-                else getattr(subclass_data, "name", None)
-
-            ) or (
-
-                sub.get("name") if isinstance(sub, dict)
-
-                else getattr(sub, "name", None)
-
-            ),
+            sub_name or (subclass_obj.name if subclass_obj else None),
             level,
         )
         _resolve_order_explorer_feats(
