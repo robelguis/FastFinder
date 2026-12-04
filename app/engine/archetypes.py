@@ -435,8 +435,41 @@ def pick_archetype(
                     continue
                 candidate_names.append(arch_clean)
 
+        from app.engine.feat_prereqs import check_feat_prerequisites
+
+        ded_by_clean_name: Dict[str, Dict[str, Any]] = {}
+        for f in all_feats:
+            fname = f.get("name", "")
+            ftraits = [t.lower() for t in f.get("traits", [])]
+            if "dedication" in fname.lower() or "dedication" in ftraits:
+                clean = fname.replace(" Dedication", "").strip().lower()
+                if clean and clean not in ded_by_clean_name:
+                    ded_by_clean_name[clean] = f
+
         random.shuffle(candidate_names)
         for cand in candidate_names:
+            ded_feat = ded_by_clean_name.get(cand.strip().lower())
+            if ded_feat:
+                ftraits_low = [t.lower() for t in (ded_feat.get("traits") or [])]
+                # Class archetypes require matching class/subclass/spellcasting prereqs via check_feat_prerequisites
+                ok = check_feat_prerequisites(
+                    ded_feat,
+                    skill_ranks=skill_ranks,
+                    owned_feat_names=set(),
+                    attribute_mods=mods,
+                    character_level=max(2, int(max(skill_ranks.values(), default=2))),
+                    subclass_name="",
+                    archetype_name=exc,
+                )
+                if not ok:
+                    continue
+                if "class" in ftraits_low:
+                    prereqs_low = [str(p).strip().lower() for p in (ded_feat.get("prerequisites") or [])]
+                    if prereqs_low and not any(
+                        (exc and exc in p) or ("spellcasting" in p and exc in {"wizard", "sorcerer", "cleric", "druid", "bard", "witch", "oracle", "psychic", "animist", "summoner", "magus", "necromancer"})
+                        for p in prereqs_low
+                    ):
+                        continue
             arch_obj = resolve_dynamic_archetype(cand, all_feats)
             if arch_obj:
                 return arch_obj

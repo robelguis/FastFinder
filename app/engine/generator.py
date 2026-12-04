@@ -3472,6 +3472,23 @@ class PF2eGenerator:
         # Unified core pass before CharacterSheet assembly: Lores & stance/weapon strike consistency
         apply_feat_granted_lores(all_skills, chosen_feats, level, int(mods.get("int", 0)))
 
+        # Prevent dead Shield Block feat when character has no shield and Shield cantrip is absent
+        has_sb_feat = any((getattr(f, "name", "") or "").strip().lower() == "shield block" for f in chosen_feats)
+        has_shield_cantrip = any("shield" in (getattr(sp, "name", "") or "").lower() for sp in (getattr(spellcasting_data, "cantrips", None) or []))
+        has_shield_item = any(
+            "shield" in str(getattr(g, "name", None) or (g.get("name") if isinstance(g, dict) else g) or "").lower()
+            for g in (getattr(equipment_loadout, "gear", None) or [])
+        ) or any(
+            "shield" in str(getattr(w, "name", None) or (w.get("name") if isinstance(w, dict) else w) or "").lower()
+            for w in (getattr(equipment_loadout, "weapons", None) or [])
+        )
+        if has_sb_feat and not has_shield_cantrip and not has_shield_item and (shield_bonus or 0) <= 0:
+            if not strict_only_weapon and equipment_loadout is not None and hasattr(equipment_loadout, "gear"):
+                equipment_loadout.gear = list(equipment_loadout.gear or []) + ["Steel Shield (+2 AC when raised)"]
+                shield_bonus = 2
+            else:
+                chosen_feats = [f for f in chosen_feats if (getattr(f, "name", "") or "").strip().lower() != "shield block"]
+
         raw_sheet = CharacterSheet(
             name=name,
             level=level,
@@ -4350,10 +4367,12 @@ class PF2eGenerator:
                 if pinned_gen and check_feat_prerequisites(pinned_gen, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set):
                     _record_feat(pinned_gen, f"General (Level {cur_lvl})", enrich=True)
                 else:
+                    _has_shield_now = bool(locals().get("shield_bonus", 0)) or (wants_shield is True) or ("bastion" in arch_n.lower())
                     gf_pool = [
                         f for f in self.feats
                         if f.get("category") == "general"
                         and f.get("level", 1) <= cur_lvl
+                        and (f["name"].lower() != "shield block" or _has_shield_now or wants_shield is not False)
                         and f["name"].lower() not in added_feat_names
                         and check_feat_prerequisites(f, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set)
                     ]
