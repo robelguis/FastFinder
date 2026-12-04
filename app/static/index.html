@@ -21,8 +21,8 @@
     .container { max-width: 1040px; margin: 0 auto; }
 
     header.hero-header {
-      background: #ffffff;
-      border: 2px solid #000000;
+      background: var(--bg, #0b1120);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 8px;
       box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
       padding: 0.75rem 1rem;
@@ -39,6 +39,7 @@
       display: block;
       justify-self: center;
       object-fit: contain;
+      border-radius: 6px;
     }
     .hero-title-group {
       text-align: center;
@@ -47,13 +48,13 @@
     .hero-title-group h1 {
       font-size: 2.1rem;
       font-weight: 800;
-      color: #0f172a;
+      color: var(--accent-gold, #f8fafc);
       letter-spacing: 0.03em;
       line-height: 1.1;
       margin-bottom: 0.25rem;
     }
     .hero-title-group p {
-      color: #334155;
+      color: var(--text-muted, #94a3b8);
       font-size: 0.85rem;
       font-weight: 600;
       line-height: 1.3;
