@@ -578,3 +578,5 @@ def resolve_companion(
         support_benefit=cfg["support_benefit"],
         advanced_maneuver=cfg.get("advanced_maneuver") if is_mature else None
     )
+
+ANIMAL_COMPANIONS = COMPANION_SPECIES
