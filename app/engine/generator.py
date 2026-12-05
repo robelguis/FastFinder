@@ -5653,6 +5653,35 @@ class PF2eGenerator:
                 else:
                     equipment_loadout.strikes.append(new_bow)
 
+        if equipment_loadout and equipment_loadout.strikes:
+            def _lu_is_rng(st_obj) -> bool:
+                sn = str(getattr(st_obj, "name", "") or "").lower()
+                st_r = " ".join(str(t).lower() for t in (getattr(st_obj, "traits", None) or []))
+                return "range " in st_r or any(k in sn for k in ("bow", "crossbow", "sling", "pistol", "musket", "rifle", "blunderbuss", "blowgun", "dart"))
+
+            nn_lu = [st_i for st_i in equipment_loadout.strikes if not getattr(st_i, "is_unarmed", False)]
+            if nn_lu and not _lu_is_rng(nn_lu[0]) and not any(_lu_is_rng(x) for x in nn_lu[1:]):
+                n0_name = str(getattr(nn_lu[0], "name", "") or "").lower()
+                n0_dmg = str(getattr(nn_lu[0], "damage_dice", "") or "")
+                heavy_first = any(k in n0_name for k in ("bastard sword", "greatsword", "greataxe", "maul", "halberd", "glaive", "guisarme")) or "1d10" in n0_dmg or "1d12" in n0_dmg
+                r_spec = (
+                    {"name": "Sling", "dice": "1d6", "type": "Bludgeoning", "traits": ["Propulsive", "Range 50 ft", "Reload 1"]}
+                    if heavy_first
+                    else {"name": "Shortbow", "dice": "1d6", "type": "Piercing", "traits": ["Deadly d10", "Range 60 ft"]}
+                )
+                r_strike = compute_strike(
+                    name=r_spec["name"],
+                    base_dice=r_spec["dice"],
+                    damage_type=r_spec["type"],
+                    traits=r_spec["traits"],
+                    level=target_level,
+                    class_name=cls["name"],
+                    attrs=mods,
+                    is_unarmed=False,
+                    weapon_entry=r_spec,
+                )
+                equipment_loadout.strikes.append(r_strike)
+
         _attach_named_artillery_strike(chosen_feats, equipment_loadout, target_level, mods)
         self._enforce_granted_feat_skill_prereqs(
             chosen_feats,
