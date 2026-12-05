@@ -3415,7 +3415,7 @@ class PF2eGenerator:
                     if clean_n and clean_n.lower() not in seen_w:
                         seen_w.add(clean_n.lower())
                         synced_weapons.append(EqItem(name=clean_n))
-                if level == 1 and equipment_loadout.strikes:
+                if equipment_loadout.strikes:
                     def _gen_is_rng(st_obj) -> bool:
                         sn = str(getattr(st_obj, "name", "") or "").lower()
                         st_r = " ".join(str(t).lower() for t in (getattr(st_obj, "traits", None) or []))
