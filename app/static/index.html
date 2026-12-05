@@ -2180,8 +2180,12 @@ function updateHeritageDropdown() {
           return costStr === 'f' || costStr === 'free' || costStr.includes('free action');
         };
 
-        const hasReactionCost = (costStr, descStr) => {
-          return costStr === 'r' || costStr.includes('reaction') || /^\s*trigger\s*:/i.test(descStr);
+        const hasReactionCost = (costStr, descStr, featObj = null) => {
+          const traitsList = Array.isArray(featObj?.traits) ? featObj.traits.map(t => String(t).toLowerCase()) : [];
+          return costStr === 'r'
+            || costStr.includes('reaction')
+            || traitsList.some(t => t.includes('reaction'))
+            || /^\s*trigger\b/i.test(descStr);
         };
 
         const grantsActionInDesc = (descStr) => {
@@ -2194,11 +2198,11 @@ function updateHeritageDropdown() {
           const descRaw = String(f.description || '');
           const descLow = descRaw.toLowerCase();
 
-          if (hasReactionCost(rawCost, descLow)) {
+          if (hasReactionCost(rawCost, descLow, f)) {
             reactionFeats.push(f);
           } else if (hasActionCost(rawCost) || hasFreeActionCost(rawCost) || grantsActionInDesc(descLow)) {
             actionFeats.push(f);
-          } else {
+          } else if (String(f.name || '').trim().toLowerCase() !== 'shield block') {
             passiveFeats.push(f);
           }
         });
@@ -2282,6 +2286,111 @@ function updateHeritageDropdown() {
         });
       } else {
         actionsSec.style.display = 'none';
+      }
+
+      const seenReactionNames = new Set(
+        reactionFeats.map(rf => String(rf.name || '').trim().toLowerCase())
+      );
+
+      const hasShieldFeat = (data.feats || []).some(
+        f => String(f.name || '').trim().toLowerCase() === 'shield block'
+      );
+      if (hasShieldFeat && !seenReactionNames.has('shield block')) {
+        const eqShield = data.equipment?.shield || null;
+        const shieldName = eqShield?.name ? String(eqShield.name).trim() : '';
+        const hardness = eqShield?.hardness ?? data.defenses?.shield_hardness ?? null;
+        const maxHp = eqShield?.max_hp ?? eqShield?.hp ?? data.defenses?.shield_hp ?? null;
+        const statsBits = [];
+        if (shieldName) statsBits.push(shieldName);
+        if (hardness !== null) statsBits.push(`Hardness ${hardness}`);
+        if (maxHp !== null) statsBits.push(`HP ${maxHp}`);
+        const statsNote = statsBits.length ? ` (Equipped shield: ${statsBits.join(', ')})` : '';
+        reactionFeats.unshift({
+          name: 'Shield Block',
+          action_cost: 'Reaction',
+          category: 'Reaction',
+          traits: ['concentrate', 'shield'],
+          description: `Trigger You have your shield raised and take physical damage from a Strike or other physical effect.${statsNote} You snap your shield into place to deflect some of the damage. The shield prevents you from taking an amount of damage up to the shield's Hardness. You and the shield each take any remaining damage, possibly breaking or destroying the shield.`
+        });
+        seenReactionNames.add('shield block');
+      }
+
+      const isReactionSpell = (sp) => {
+        if (!sp || typeof sp !== 'object') return false;
+        const castVal = String(
+          sp.casting_time ?? sp.cast_time ?? sp.action_cost ?? sp.actions ?? ''
+        ).trim().toLowerCase();
+        if (castVal === 'r' || castVal === '↺' || castVal.includes('reaction')) {
+          return true;
+        }
+        const descVal = String(sp.description || sp.summary || '').trim().toLowerCase();
+        return /^trigger\b/i.test(descVal) || /\bcasting time\b[^.]{0,30}\breaction\b/i.test(descVal);
+      };
+
+      const collectReactionSpellsFromList = (list) => {
+        if (!Array.isArray(list)) return;
+        list.forEach(item => {
+          if (!item) return;
+          if (typeof item === 'string') {
+            const k = item.trim().toLowerCase();
+            if (k && !seenReactionNames.has(k) && /\b(shield|feather fall|interpose|lose the path|liberate|soothe)\b/i.test(item)) {
+              reactionFeats.push({
+                name: item.trim(),
+                action_cost: 'Reaction',
+                category: 'Reaction Spell',
+                traits: ['spell', 'reaction'],
+                description: 'Reaction spell granted by your spell repertoire or prepared spells. Check the spell entry for its exact trigger and effect.'
+              });
+              seenReactionNames.add(k);
+            }
+            return;
+          }
+          if (isReactionSpell(item)) {
+            const spName = String(item.name || '').trim();
+            const k = spName.toLowerCase();
+            if (spName && !seenReactionNames.has(k)) {
+              reactionFeats.push({
+                name: spName,
+                action_cost: 'Reaction',
+                category: item.rank !== undefined ? `Reaction Spell (Rank ${item.rank})` : 'Reaction Spell',
+                traits: Array.isArray(item.traits) ? [...item.traits, 'reaction'] : ['spell', 'reaction'],
+                description: String(item.description || item.summary || 'Reaction spell.')
+              });
+              seenReactionNames.add(k);
+            }
+          }
+        });
+      };
+
+      collectReactionSpellsFromList(data.focus_spells?.spells);
+      const sc = data.spellcasting;
+      if (sc && typeof sc === 'object') {
+        if (Array.isArray(sc.spells)) {
+          collectReactionSpellsFromList(sc.spells);
+        }
+        const rankLists = [
+          sc.cantrips,
+          sc.rank_1_spells, sc.rank_2_spells, sc.rank_3_spells, sc.rank_4_spells, sc.rank_5_spells,
+          sc.rank_6_spells, sc.rank_7_spells, sc.rank_8_spells, sc.rank_9_spells, sc.rank_10_spells,
+        ];
+        rankLists.forEach(rList => collectReactionSpellsFromList(rList));
+        const spellContainers = [sc.prepared, sc.spontaneous, sc.known, sc.entries];
+        spellContainers.forEach(container => {
+          if (!container) return;
+          if (Array.isArray(container)) {
+            container.forEach(entry => {
+              collectReactionSpellsFromList(entry?.spells || entry?.slots || (entry?.name ? [entry] : []));
+            });
+          } else if (typeof container === 'object') {
+            Object.values(container).forEach(val => {
+              if (Array.isArray(val)) {
+                collectReactionSpellsFromList(val);
+              } else if (val && typeof val === 'object') {
+                collectReactionSpellsFromList(val.spells || val.prepared || val.slots || []);
+              }
+            });
+          }
+        });
       }
 
       if (reactionFeats.length > 0) {
