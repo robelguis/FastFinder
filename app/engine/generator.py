@@ -3286,27 +3286,45 @@ class PF2eGenerator:
 
         if equipment_loadout is not None and hasattr(equipment_loadout, "strikes"):
             if any("haft striker stance" in f.name.lower() for f in chosen_feats):
-                _HAFT_WEAPONS = ("glaive", "halberd", "guisarme", "lance", "longspear", "ranseur", "fauchard", "bardiche", "bec de corbin", "maul", "greatclub", "bo staff", "staff")
+                _HAFT_WEAPONS = ("glaive", "halberd", "guisarme", "lance", "longspear", "ranseur", "fauchard", "bardiche", "bec de corbin", "maul", "greatclub", "bo staff", "staff", "warhammer", "spear", "trident")
+                has_haft_weapon = any(
+                    any(hw in ((getattr(st, "name", None) if not isinstance(st, dict) else st.get("name", "")) or "").lower() for hw in _HAFT_WEAPONS)
+                    for st in (equipment_loadout.strikes or [])
+                )
                 filtered_strikes = []
-                replaced_sickle = False
+                replaced_primary = False
                 for st in (equipment_loadout.strikes or []):
                     st_name = (getattr(st, "name", None) if not isinstance(st, dict) else st.get("name", "")) or ""
-                    if "sickle" in st_name.lower():
-                        if not replaced_sickle:
-                            primary_s = compute_strike(
-                                name="Glaive",
-                                base_dice="1d8",
-                                damage_type="Slashing",
-                                traits=["Deadly d8", "Forceful", "Reach"],
-                                level=level,
-                                class_name=cls["name"],
-                                attrs=mods,
-                                is_unarmed=False,
-                            )
-                            filtered_strikes.append(primary_s.model_dump() if isinstance(st, dict) else primary_s)
-                            replaced_sickle = True
+                    st_traits = " ".join(str(t).lower() for t in ((getattr(st, "traits", None) if not isinstance(st, dict) else st.get("traits", [])) or []))
+                    is_unarmed_st = bool(getattr(st, "is_unarmed", False) if not isinstance(st, dict) else st.get("is_unarmed", False))
+                    is_ranged_st = "range " in st_traits or any(k in st_name.lower() for k in ("bow", "crossbow", "sling", "pistol", "musket", "rifle", "blunderbuss", "blowgun", "dart"))
+                    if not has_haft_weapon and not replaced_primary and not is_unarmed_st and not is_ranged_st:
+                        primary_s = compute_strike(
+                            name="Glaive",
+                            base_dice="1d8",
+                            damage_type="Slashing",
+                            traits=["Deadly d8", "Forceful", "Reach"],
+                            level=level,
+                            class_name=cls["name"],
+                            attrs=mods,
+                            is_unarmed=False,
+                        )
+                        filtered_strikes.append(primary_s.model_dump() if isinstance(st, dict) else primary_s)
+                        replaced_primary = True
                     else:
                         filtered_strikes.append(st)
+                if not has_haft_weapon and not replaced_primary:
+                    primary_s = compute_strike(
+                        name="Glaive",
+                        base_dice="1d8",
+                        damage_type="Slashing",
+                        traits=["Deadly d8", "Forceful", "Reach"],
+                        level=level,
+                        class_name=cls["name"],
+                        attrs=mods,
+                        is_unarmed=False,
+                    )
+                    filtered_strikes.insert(0, primary_s)
                 existing_names_low = {((getattr(s, "name", None) if not isinstance(s, dict) else s.get("name", "")) or "").lower() for s in filtered_strikes}
                 haft_additions = []
                 for st in filtered_strikes:
