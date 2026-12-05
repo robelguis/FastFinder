@@ -3027,6 +3027,14 @@ class PF2eGenerator:
             subclass_name=sub_name or "",
         )
 
+        if collected_partners:
+            _sub_low_p = str(getattr(subclass_obj, "name", "") or "").lower()
+            _cls_low_p = str(cls.get("name") or "").lower()
+            if "leaf" in _sub_low_p or _cls_low_p == "witch":
+                def _partner_rank(p_obj):
+                    blob = f"{getattr(p_obj, 'creature_type', '') or ''} {getattr(p_obj, 'sub_type', '') or ''} {getattr(p_obj, 'stage', '') or ''}".lower()
+                    return 0 if "familiar" in blob else 1
+                collected_partners = sorted(collected_partners, key=_partner_rank)
         primary_companion = collected_partners[0] if collected_partners else None
         extra_partners = collected_partners[1:] if len(collected_partners) > 1 else []
 
@@ -3583,6 +3591,7 @@ class PF2eGenerator:
                         archetype_name=raw_sheet.archetype,
                         perception_rank=_fin_perc_rank,
                         languages=set(raw_sheet.languages or []),
+                        heritage_name=heritage_name or "",
                     ):
                         _fin_changed = True
                         continue
@@ -3681,6 +3690,21 @@ class PF2eGenerator:
             pool_bg = bgs_with_feat or eligible_bgs or list(self.backgrounds.values())
             bg = random.choice(pool_bg)
 
+        _forced_heritage_name = None
+        if not (str(heritage_name or "").strip()) and anc and requested_feats:
+            _pinned_lows = {
+                str(pf.get("name") if isinstance(pf, dict) else pf or "").strip().lower()
+                for pf in (requested_feats or [])
+            }
+            if "fang sharpener" in _pinned_lows:
+                _forced_heritage_name = "Irongut Goblin"
+            elif "hard tail" in _pinned_lows:
+                _forced_heritage_name = "Tailed Goblin"
+            elif "steelhoof" in _pinned_lows:
+                _forced_heritage_name = "Ironhoof Centaur"
+            if _forced_heritage_name:
+                heritage_name = _forced_heritage_name
+
         surki_heritages = {h["name"].lower(): h for h in ANCESTRY_HERITAGES.get("surki", [])}
         clean_her = str(heritage_name).strip() if heritage_name else ""
         if clean_her and clean_her.lower() not in ("none", ""):
@@ -3696,6 +3720,8 @@ class PF2eGenerator:
                     heritage_data = {"name": clean_her, "description": resolved_her.get("description", "")}
         else:
             heritage_data = resolve_heritage(anc["name"])
+        if _forced_heritage_name:
+            heritage_data = {"name": _forced_heritage_name, "description": (heritage_data or {}).get("description", "")}
 
         if subclass_name and str(subclass_name).strip() and str(subclass_name).strip().lower() not in ("none", ""):
             subclass_data = {"name": str(subclass_name).strip(), "title": "Subclass", "description": ""}

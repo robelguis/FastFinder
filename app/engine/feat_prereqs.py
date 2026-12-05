@@ -281,6 +281,7 @@ def check_feat_prerequisites(
     archetype_name: str = "",
     perception_rank: int = 2,
     languages: Optional[Set[str]] = None,
+    heritage_name: str = "",
 ) -> bool:
     skill_ranks = {str(k).strip().lower(): int(v) for k, v in (skill_ranks or {}).items()}
     languages_lower = {str(l).strip().lower() for l in languages} if languages is not None else None
@@ -302,6 +303,16 @@ def check_feat_prerequisites(
     for p in prereqs:
         p_clean = p.strip()
         p_lower = p_clean.lower()
+
+        if "heritage" in p_lower:
+            her_low = (heritage_name or "").strip().lower()
+            if her_low:
+                branches = [b.replace("heritage", "").strip() for b in re.split(r"\bor\b|,", p_lower) if b.strip()]
+                if any(b and (b in her_low or her_low in b) for b in branches):
+                    continue
+            # If heritage_name was not supplied, don't reject if heritage wasn't passed
+            elif not heritage_name:
+                continue
 
         # 0. Companion / Familiar / Eidolon gating
         if "animal companion" in p_lower or "steed" in feat.get("name", "").lower():
