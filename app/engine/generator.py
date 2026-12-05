@@ -3496,38 +3496,6 @@ class PF2eGenerator:
         # Unified core pass before CharacterSheet assembly: Lores & stance/weapon strike consistency
         apply_feat_granted_lores(all_skills, chosen_feats, level, int(mods.get("int", 0)))
 
-        _fin_sk_map = {sk.name: int(sk.rank or 0) for sk in all_skills}
-        _fin_attr_mods = {
-            k: int(getattr(v, "modifier", v) if not isinstance(v, dict) else v.get("modifier", 0))
-            for k, v in (mods.items() if isinstance(mods, dict) else {})
-        }
-        _fin_cat_by_low = {
-            (cf.get("name") or "").strip().lower(): cf
-            for cf in (self.feats or [])
-            if isinstance(cf, dict) and cf.get("name")
-        }
-        _fin_sub_name = getattr(subclass_obj, "name", None) if subclass_obj is not None else None
-        _fin_kept = []
-        for _cf in chosen_feats:
-            _cf_name = (getattr(_cf, "name", None) or "").strip()
-            _cf_low = _cf_name.lower()
-            _cat_entry = _fin_cat_by_low.get(_cf_low) or _fin_cat_by_low.get(_cf_low.split("(", 1)[0].strip())
-            if _cat_entry and "skill" in [str(t).lower() for t in (_cat_entry.get("traits") or [])]:
-                _other_names = {getattr(_x, "name", None) for _x in chosen_feats if _x is not _cf and getattr(_x, "name", None)}
-                if not check_feat_prerequisites(
-                    _cat_entry,
-                    skill_ranks=_fin_sk_map,
-                    owned_feat_names=_other_names,
-                    attribute_mods=_fin_attr_mods,
-                    character_level=level,
-                    subclass_name=_fin_sub_name,
-                    archetype_name=archetype_name,
-                    languages=set(assigned_langs or []),
-                ):
-                    continue
-            _fin_kept.append(_cf)
-        chosen_feats = _fin_kept
-
         raw_sheet = CharacterSheet(
             name=name,
             level=level,
@@ -3575,6 +3543,52 @@ class PF2eGenerator:
                     traits=f.traits,
                     description=(f.description or "").rstrip() + " " + format_ritualist_selection(level),
                 )
+        _fin_sk_map = {sk.name: int(sk.rank or 0) for sk in (raw_sheet.all_skills or [])}
+        _fin_attr_mods = {
+            k: int(getattr(v, "modifier", v) if not isinstance(v, dict) else v.get("modifier", 0))
+            for k, v in (mods.items() if isinstance(mods, dict) else {})
+        }
+        _fin_cat_by_low = {
+            (cf.get("name") or "").strip().lower(): cf
+            for cf in (self.feats or [])
+            if isinstance(cf, dict) and cf.get("name")
+        }
+        _fin_sub_name = getattr(raw_sheet.subclass, "name", None) if raw_sheet.subclass is not None else None
+        _fin_perc_rank = int(getattr(raw_sheet.perception, "rank", 2) or 2)
+        _fin_changed = True
+        while _fin_changed:
+            _fin_changed = False
+            _fin_kept = []
+            for _cf in (raw_sheet.feats or []):
+                _cf_name = (getattr(_cf, "name", None) or "").strip()
+                _cf_low = _cf_name.lower()
+                if _cf_low in ("leshy familiar", "leshy familiar secrets"):
+                    _has_leaf = (
+                        "leaf" in str(_fin_sub_name or "").lower()
+                        or any("leaf order" in (getattr(_x, "name", None) or "").lower() for _x in (raw_sheet.feats or []))
+                    )
+                    if not _has_leaf:
+                        _fin_changed = True
+                        continue
+                _cat_entry = _fin_cat_by_low.get(_cf_low) or _fin_cat_by_low.get(_cf_low.split("(", 1)[0].strip())
+                if _cat_entry:
+                    _other_names = {getattr(_x, "name", None) for _x in (raw_sheet.feats or []) if _x is not _cf and getattr(_x, "name", None)}
+                    if not check_feat_prerequisites(
+                        _cat_entry,
+                        skill_ranks=_fin_sk_map,
+                        owned_feat_names=_other_names,
+                        attribute_mods=_fin_attr_mods,
+                        character_level=raw_sheet.level,
+                        subclass_name=_fin_sub_name,
+                        archetype_name=raw_sheet.archetype,
+                        perception_rank=_fin_perc_rank,
+                        languages=set(raw_sheet.languages or []),
+                    ):
+                        _fin_changed = True
+                        continue
+                _fin_kept.append(_cf)
+            raw_sheet.feats = _fin_kept
+
         try:
             validated_dict = sanitize_and_validate_sheet(raw_sheet.model_dump())
             validated_dict.pop("validation_warnings", None)
