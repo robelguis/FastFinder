@@ -3913,7 +3913,11 @@ class PF2eGenerator:
         ]
         remaining_pinned = list(pinned_req_feats)
 
+        def _norm_feat_base(fname: str) -> str:
+            return re.sub(r"\s*\([^)]*\)\s*$", "", fname or "").strip().lower()
+
         def _pop_pinned(category: str, max_lvl: int, *, traits_filter: Optional[str] = None) -> Optional[dict]:
+            owned_bases = {_norm_feat_base(n) for n in added_feat_names}
             for i, pf in enumerate(remaining_pinned):
                 pf_cat = str(pf.get("category") or "").lower()
                 pf_lvl = int(pf.get("level") or 1)
@@ -3929,7 +3933,8 @@ class PF2eGenerator:
                     continue
                 if traits_filter and traits_filter not in [t.lower() for t in (pf.get("traits") or [])]:
                     continue
-                if pf.get("name", "").lower() in added_feat_names:
+                pf_name = pf.get("name", "")
+                if pf_name.lower() in added_feat_names or _norm_feat_base(pf_name) in owned_bases:
                     continue
                 return remaining_pinned.pop(i)
             return None
@@ -4426,15 +4431,17 @@ class PF2eGenerator:
                         took_arch_feat = True
 
                 if not took_arch_feat:
-                    pinned_cls = _pop_pinned("class", cur_lvl, traits_filter=cls_name_lower) or _pop_pinned("class", cur_lvl)
-                    if pinned_cls and check_feat_prerequisites(pinned_cls, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set):
+                    pinned_cls = _pop_pinned("class", cur_lvl, traits_filter=cls_name_lower)
+                    if pinned_cls and _is_valid_class_feat(pinned_cls) and check_feat_prerequisites(pinned_cls, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set):
                         _record_feat(pinned_cls, f"Class (Level {cur_lvl})")
                     else:
+                        owned_cls_bases = {_norm_feat_base(n) for n in added_feat_names}
                         cls_pool = [
                             f for f in self.feats
                             if f.get("level", 1) <= cur_lvl
                             and _is_valid_class_feat(f)
                             and f["name"].lower() not in added_feat_names
+                            and _norm_feat_base(f["name"]) not in owned_cls_bases
                             and check_feat_prerequisites(f, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set)
                         ]
                         pref_pool = [f for f in cls_pool if f.get("level") in (cur_lvl - 2, cur_lvl)] or cls_pool

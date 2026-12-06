@@ -369,10 +369,12 @@
       z-index: 20;
     }
     .gear-tile-svg {
-      width: 26px;
-      height: 26px;
+      width: 30px;
+      height: 30px;
       display: block;
       margin-bottom: 0.2rem;
+      object-fit: cover;
+      border-radius: 4px;
     }
     .armor-weight-pill {
       display: inline-block;
@@ -1510,16 +1512,44 @@ function updateHeritageDropdown() {
         .replace(/'/g, '&#39;');
     }
 
-    const CUSTOM_GEAR_ICON_SLUGS = {
-      // Optional local files under app/static/icons/<slug>.svg (e.g., "lesser-healing-potion": "lesser-healing-potion.svg")
+    const EQUIPMENT_IMAGE_MAP = {
+      // Ammo (/static/Ammo/)
+      "pistol bullet": "/static/Ammo/Pistol_Ammo.jfif",
+      "pistol ammo": "/static/Ammo/Pistol_Ammo.jfif",
+      "sling bullet": "/static/Ammo/Sling_Ammo.jfif",
+      "sling ammo": "/static/Ammo/Sling_Ammo.jfif",
+      "arrow": "/static/Ammo/Arrow.jfif",
+      "bolt": "/static/Ammo/Bolt.jfif",
+
+      // Armor (/static/Armor/)
+      "full plate": "/static/Armor/Full_Suit_Armor.jfif",
+      "studded leather": "/static/Armor/Studded_Leather.jfif",
+      "breastplate": "/static/Armor/Breastplate.jfif",
+      "chain shirt": "/static/Armor/Chainmail.jfif",
+      "chainmail": "/static/Armor/Chainmail.jfif",
+      "chain mail": "/static/Armor/Chainmail.jfif",
+      "hide armor": "/static/Armor/Hide.jfif",
+      "hide": "/static/Armor/Hide.jfif",
+
+      // Potions (/static/Potions/)
+      "elixir of life": "/static/Potions/Elixer_of_Life.jfif",
+      "elixer of life": "/static/Potions/Elixer_of_Life.jfif",
+      "elixir of mistform": "/static/Potions/Exiler_of_Mistform.jfif",
+      "exiler of mistform": "/static/Potions/Exiler_of_Mistform.jfif",
     };
+
+    const SORTED_EQUIPMENT_IMAGE_KEYS = Object.keys(EQUIPMENT_IMAGE_MAP).sort(
+      (a, b) => b.length - a.length
+    );
 
     function getGearSvgIcon(name, kind = 'gear') {
       const cleanName = String(name || '').trim();
-      const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      if (CUSTOM_GEAR_ICON_SLUGS[slug]) {
-        const iconUrl = `/static/icons/${encodeURIComponent(CUSTOM_GEAR_ICON_SLUGS[slug])}`;
-        return `<img class="gear-tile-svg" src="${iconUrl}" alt="${escapeHtml(cleanName)}" onerror="this.style.display='none'" />`;
+      const nameLow = cleanName.toLowerCase();
+
+      const matchedKey = SORTED_EQUIPMENT_IMAGE_KEYS.find((k) => nameLow.includes(k));
+      if (matchedKey) {
+        const iconUrl = EQUIPMENT_IMAGE_MAP[matchedKey];
+        return `<img class="gear-tile-svg" src="${iconUrl}" alt="${escapeHtml(cleanName)}" loading="lazy" onerror="this.style.display='none'" />`;
       }
 
       const low = `${cleanName} ${kind || ''}`.toLowerCase();

@@ -1322,8 +1322,7 @@ def resolve_equipment(
         consumables.append(ConsumableItem(name="Sling Bullets", quantity=10, bulk="L", description="Ammunition for slings (1 cp per 10 bullets)."))
 
     if lvl == 1:
-        # RAW Level 1 starting wealth is 15 gp total; avoid injecting 8 gp of free potions
-        pass
+        consumables.append(ConsumableItem(name="Minor Healing Potion", quantity=1, bulk="L", description="Restores 1d8 HP (1 Action)."))
     elif lvl in (2, 3):
         consumables.append(ConsumableItem(name="Lesser Healing Potion", quantity=2, bulk="L", description="Restores 2d8+5 HP (1 Action)."))
         consumables.append(ConsumableItem(name="Silversheen", quantity=1, bulk="L", description="Grants weapon silver property for 1 hour."))
@@ -1536,6 +1535,10 @@ def sync_ammo_to_weapons(weapons_list, strikes_list, consumables_list) -> None:
     )
     has_crossbow = any("crossbow" in nm for nm in names)
     has_sling = any("sling" in nm and "sling staff" not in nm for nm in names)
+    has_pistol = any(
+        any(k in nm for k in ("pistol", "musket", "rifle", "blunderbuss", "firearm"))
+        for nm in names
+    )
 
     kept = []
     for c in consumables_list:
@@ -1546,6 +1549,8 @@ def sync_ammo_to_weapons(weapons_list, strikes_list, consumables_list) -> None:
             continue
         if "sling bullet" in c_low and not has_sling:
             continue
+        if ("pistol" in c_low or "round" in c_low or "bullet" in c_low) and "sling bullet" not in c_low and not has_pistol:
+            continue
         kept.append(c)
     consumables_list[:] = kept
 
@@ -1555,3 +1560,8 @@ def sync_ammo_to_weapons(weapons_list, strikes_list, consumables_list) -> None:
         consumables_list.append(ConsumableItem(name="Bolts", quantity=10, bulk="L", description="Standard ammunition for crossbows (1 sp per 10 bolts)."))
     if has_sling and not any("sling bullet" in str(c.get("name", "") if isinstance(c, dict) else getattr(c, "name", "")).lower() for c in consumables_list):
         consumables_list.append(ConsumableItem(name="Sling Bullets", quantity=10, bulk="L", description="Ammunition for slings (1 cp per 10 bullets)."))
+    if has_pistol and not any(
+        any(tok in str(c.get("name", "") if isinstance(c, dict) else getattr(c, "name", "")).lower() for tok in ("pistol", "round", "ammo"))
+        for c in consumables_list
+    ):
+        consumables_list.append(ConsumableItem(name="Pistol Ammo", quantity=10, bulk="L", description="Rounds and black powder for firearms such as dueling pistols."))
