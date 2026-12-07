@@ -301,16 +301,32 @@ def resolve_character_skills(
             "necromancer": 3,
             "wizard": 3,
         }
-        base_count = (bg.get("class_skill_count") if isinstance(bg, dict) else None) or CLASS_BASE_SKILL_COUNTS.get(cls_name.lower(), 4)
+        base_count = (bg.get("class_skill_count") if isinstance(bg, dict) else None) or CLASS_BASE_SKILL_COUNTS.get(cls_name.lower(), 3)
+        remaster_base_budget = max(0, base_count + 1 + int_mod)
         mandatory = mandatory.union(class_req_skills)
-        total_picks = max(len(mandatory), base_count + 1 + int_mod)
-        available_pool = [s for s in ALL_PF2E_SKILLS if s not in mandatory]
-        random.shuffle(available_pool)
-        if norm_mods.get("str", 0) >= 3 and "Athletics" in available_pool:
-            available_pool.remove("Athletics")
-            available_pool.insert(0, "Athletics")
-        needed = max(0, total_picks - len(mandatory))
-        trained_skills = mandatory.union(set(available_pool[:needed]))
+        # Keep explicit requested skills and class/background essentials, capped to Remaster base budget when possible
+        explicit_req = {
+            std_s for rk in (req_skills_dict or {}).keys()
+            for std_s in ALL_PF2E_SKILLS if std_s.lower() == str(rk).strip().lower()
+        }
+        protected_base = class_req_skills.union(explicit_req)
+        if len(mandatory) > remaster_base_budget:
+            extras_sorted = [s for s in ALL_PF2E_SKILLS if s in mandatory and s not in protected_base]
+            kept = set(protected_base)
+            for s in extras_sorted:
+                if len(kept) >= remaster_base_budget:
+                    break
+                kept.add(s)
+            # If even protected_base exceeds remaster_base_budget (e.g. heavy negative INT), keep at least class_req_skills
+            trained_skills = kept if kept else set(class_req_skills)
+        else:
+            available_pool = [s for s in ALL_PF2E_SKILLS if s not in mandatory]
+            random.shuffle(available_pool)
+            if norm_mods.get("str", 0) >= 3 and "Athletics" in available_pool:
+                available_pool.remove("Athletics")
+                available_pool.insert(0, "Athletics")
+            needed = max(0, remaster_base_budget - len(mandatory))
+            trained_skills = mandatory.union(set(available_pool[:needed]))
 
     # Apply Multiclass Dedication skill trainings (Druid Dedication + Order skill, etc.)
     def _grant_trained_or_substitute(preferred_skill: str):
