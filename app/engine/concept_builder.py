@@ -406,7 +406,6 @@ USER CONCEPT: "{concept_text}"
                 (r"\bsilver\s+dragon\b", "Dragon Instinct (Silver (Cold))"),
             ]
             matched_instinct = None
-                    pass
             import re as _re
             for pat, full_name in [
                 (r"\bred\s+dragon\b", "Dragon Instinct (Red (Fire))"),
