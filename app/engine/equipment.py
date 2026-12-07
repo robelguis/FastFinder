@@ -114,6 +114,31 @@ WEALTH_BY_LEVEL: Dict[int, Dict[str, Any]] = {
 }
 
 
+def _is_caster_only_gear(item: Dict[str, Any], cls_key: str) -> bool:
+    caster_classes = {
+        "bard", "cleric", "druid", "magus", "oracle", "psychic",
+        "sorcerer", "summoner", "witch", "wizard", "animist"
+    }
+    if cls_key in caster_classes:
+        return False
+    nm = str(item.get("name") or "").lower()
+    desc = str(item.get("description") or "").lower()
+    traits = " ".join(str(t).lower() for t in (item.get("traits") or []))
+    caster_names = {
+        "corrosive engravings", "grimoire", "spellbook", "staff", "wand",
+        "scroll", "channel protection amulet"
+    }
+    if any(k in nm for k in caster_names) or "grimoire" in traits:
+        return True
+    if any(k in desc for k in (
+        "your spell", "spell attack", "spell dc", "spell slot",
+        "cast a spell", "prepared spell", "spontaneous spell",
+        "arcane tradition", "divine tradition", "occult tradition", "primal tradition"
+    )):
+        return True
+    return False
+
+
 def get_fundamental_rune_tiers(level: int) -> Dict[str, Any]:
     lvl = max(1, min(20, int(level)))
     wep_potency = 3 if lvl >= 16 else (2 if lvl >= 10 else (1 if lvl >= 2 else 0))
@@ -1187,8 +1212,12 @@ def resolve_equipment(
                     continue
                 if can_equip_item(item, cls_key, str_mod, dex_mod, lvl):
                     eligible_items.append(item)
+        eligible_items = [i for i in eligible_items if not _is_caster_only_gear(i, cls_key)]
         if not eligible_items:
-            eligible_items = [i for i in PERMANENT_MAGIC_ITEMS if i["level"] <= lvl and can_equip_item(i, cls_key, str_mod, dex_mod, lvl)]
+            eligible_items = [
+                i for i in PERMANENT_MAGIC_ITEMS
+                if i["level"] <= lvl and can_equip_item(i, cls_key, str_mod, dex_mod, lvl) and not _is_caster_only_gear(i, cls_key)
+            ]
         random.shuffle(eligible_items)
         seen_bases = set()
         chosen_items = []
@@ -1414,6 +1443,30 @@ def resolve_equipment(
                 strikes.append(rng_st)
                 if not any(rng_spec["name"].lower() in str(getattr(w, "name", "") or "").lower() for w in weapons):
                     weapons.append(Item(name=format_runed_weapon_name(rng_spec["name"], lvl), bulk="1", cost_sp=10))
+
+    has_unexpected_sharpshooter = (
+        "unexpected sharpshooter" in (archetype_name or "").lower()
+        or any("unexpected sharpshooter" in str(f.get("name") if isinstance(f, dict) else getattr(f, "name", f)).lower() for f in (feats or []))
+    )
+    if has_unexpected_sharpshooter and strikes:
+        non_nat = [s for s in strikes if not getattr(s, "is_unarmed", False)]
+        if not any(_is_rng_strike(s) for s in non_nat):
+            ss_pool = list(ONE_HANDED_FIREARMS) if ONE_HANDED_FIREARMS else list(MARTIAL_RANGED)
+            rng_spec = random.choice(ss_pool) if ss_pool else {"name": "Dueling Pistol", "dice": "1d6", "type": "Piercing", "traits": ["Concussive", "Fatal d10", "Range 60 ft", "Reload 1"]}
+            rng_st = compute_strike(
+                name=rng_spec["name"],
+                base_dice=rng_spec["dice"],
+                damage_type=rng_spec["type"],
+                traits=list(rng_spec.get("traits") or ["Range 60 ft"]),
+                level=lvl,
+                class_name=class_name,
+                attrs=attrs_map,
+                is_unarmed=False,
+                weapon_entry=rng_spec,
+            )
+            strikes.append(rng_st)
+            if not any(rng_spec["name"].lower() in str(getattr(w, "name", "") or "").lower() for w in weapons):
+                weapons.append(Item(name=format_runed_weapon_name(rng_spec["name"], lvl), bulk="1", cost_sp=10))
 
     sync_ammo_to_weapons(weapons, strikes, consumables)
 

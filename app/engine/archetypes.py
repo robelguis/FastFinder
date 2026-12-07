@@ -593,6 +593,18 @@ _CANONICAL_SKILLS = [
 ]
 
 _CURATED_DEDICATION_GRANTED_ACTIONS: Dict[str, Dict[str, Any]] = {
+    "unexpected sharpshooter dedication": {
+        "id": "feat-archetype-accidental-shot",
+        "name": "Accidental Shot",
+        "category": "Archetype Action (Unexpected Sharpshooter)",
+        "action_cost": 2,
+        "traits": ["archetype", "fortune", "unexpected sharpshooter"],
+        "description": (
+            "Frequency once per day. You make a Strike with a ranged weapon, rolling the attack "
+            "and damage twice and using the better results for each. The attack ignores circumstance "
+            "penalties to the attack roll and any flat check required due to the target being concealed or hidden."
+        ),
+    },
     "spirit warrior dedication": {
         "id": "feat-archetype-overwhelming-combination",
         "name": "Overwhelming Combination",
