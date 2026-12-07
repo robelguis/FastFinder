@@ -3504,6 +3504,49 @@ class PF2eGenerator:
         # Unified core pass before CharacterSheet assembly: Lores & stance/weapon strike consistency
         apply_feat_granted_lores(all_skills, chosen_feats, level, int(mods.get("int", 0)))
 
+        if "dragon instinct" in sub_combined:
+            _dragon_dmg = "Fire"
+            _dragon_breath = "30-foot cone"
+            for _d_name, _d_type, _d_breath in (
+                ("red", "Fire", "30-foot cone"),
+                ("gold", "Fire", "30-foot cone"),
+                ("blue", "Electricity", "60-foot line"),
+                ("bronze", "Electricity", "60-foot line"),
+                ("black", "Acid", "60-foot line"),
+                ("green", "Poison", "30-foot cone"),
+                ("white", "Cold", "30-foot cone"),
+                ("silver", "Cold", "30-foot cone"),
+            ):
+                if _d_name in sub_combined:
+                    _dragon_dmg = _d_type
+                    _dragon_breath = _d_breath
+                    break
+            _rage_bonus = 6 if level >= 15 else (4 if level >= 7 else 2)
+            _existing_names = {str(getattr(f, "name", "") or "").strip().lower() for f in (chosen_feats or [])}
+            if "dragon's rage breath" not in _existing_names:
+                chosen_feats.append(FeatSummary(
+                    id="feat-instinct-dragons-rage-breath",
+                    name="Dragon's Rage Breath",
+                    category=f"Instinct ({sub_name})",
+                    action_cost=2,
+                    traits=["barbarian", "instinct", _dragon_dmg.lower()],
+                    description=(
+                        f"While raging, you channel your dragon instinct ({sub_name}) to exhale a {_dragon_breath} "
+                        f"dealing {_dragon_dmg.lower()} damage (basic Reflex save against your class DC). "
+                        f"Draconic rage also grants +{_rage_bonus} {_dragon_dmg.lower()} rage damage on melee strikes (or thrown strikes with Raging Thrower)."
+                    ),
+                ))
+            for _st in (getattr(equipment_loadout, "strikes", None) or []):
+                _note = f"Dragon Instinct ({sub_name}): +{_rage_bonus} {_dragon_dmg} damage while Raging."
+                if isinstance(_st, dict):
+                    _cur = str(_st.get("notes") or "")
+                    if _note not in _cur:
+                        _st["notes"] = f"{_cur} {_note}".strip()
+                elif hasattr(_st, "notes"):
+                    _cur = str(getattr(_st, "notes") or "")
+                    if _note not in _cur:
+                        _st.notes = f"{_cur} {_note}".strip()
+
         raw_sheet = CharacterSheet(
             name=name,
             level=level,
