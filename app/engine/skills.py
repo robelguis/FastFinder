@@ -255,11 +255,11 @@ def resolve_character_skills(
         if not bg_skills and bg.get("trained_skills"):
             bg_skills.extend(bg.get("trained_skills"))
 
-        # Fallback: scan description for standard PF2e skill grants (e.g. "trained in the Arcana skill" or "trained in Athletics")
-        desc = bg.get("description", "")
-        if desc:
+        # Fallback: only scan explicit "trained in <Skill>" phrases if bg had no structured skill list
+        if not bg_skills and bg.get("description"):
+            desc = str(bg.get("description", ""))
             for s in ALL_PF2E_SKILLS:
-                if re.search(rf"\b{s}\s+skill\b", desc, re.IGNORECASE) or re.search(rf"\btrained\s+in\s+(?:the\s+)?{s}\b", desc, re.IGNORECASE):
+                if re.search(rf"\byou(?:'re|\s+are)?\s+trained\s+in\s+(?:the\s+)?{s}\b", desc, re.IGNORECASE):
                     bg_skills.append(s)
 
         mandatory = set()
@@ -268,7 +268,8 @@ def resolve_character_skills(
                 if s.lower() == bs.lower():
                     mandatory.add(s)
 
-        # Total standard (non-Lore) skills granted by each class at Level 1 BEFORE +1 background and +INT
+        # PF2e Remaster Level 1 class skill grants BEFORE +1 background skill and +INT modifier
+        # (e.g., Barbarian = Athletics + 3 + INT mod -> 3 base class skills)
         CLASS_BASE_SKILL_COUNTS = {
             "rogue": 9,
             "thaumaturge": 7,
@@ -278,7 +279,7 @@ def resolve_character_skills(
             "swashbuckler": 6,
             "oracle": 5,
             "alchemist": 4,
-            "barbarian": 4,
+            "barbarian": 3,
             "champion": 4,
             "cleric": 4,
             "commander": 4,
