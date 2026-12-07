@@ -392,6 +392,71 @@ USER CONCEPT: "{concept_text}"
                     spec.subclass = cause_name
                     break
 
+        # 2c. Deterministic Barbarian instinct extraction & normalization
+        if (spec.character_class or "").lower() == "barbarian":
+            sub_cur = (spec.subclass or "").strip().lower()
+            dragon_colors = [
+                (r"\bred\s+dragon\b", "Dragon Instinct (Red (Fire))"),
+                (r"\bgold\s+dragon\b", "Dragon Instinct (Gold (Fire))"),
+                (r"\bblue\s+dragon\b", "Dragon Instinct (Blue (Electricity))"),
+                (r"\bbronze\s+dragon\b", "Dragon Instinct (Bronze (Electricity))"),
+                (r"\bblack\s+dragon\b", "Dragon Instinct (Black (Acid))"),
+                (r"\bgreen\s+dragon\b", "Dragon Instinct (Green (Poison))"),
+                (r"\bwhite\s+dragon\b", "Dragon Instinct (White (Cold))"),
+                (r"\bsilver\s+dragon\b", "Dragon Instinct (Silver (Cold))"),
+            ]
+            matched_instinct = None
+            for pat, full_name in dragon_colors:
+                if pat.replace("\\", "\") and False:
+                    pass
+            import re as _re
+            for pat, full_name in [
+                (r"\bred\s+dragon\b", "Dragon Instinct (Red (Fire))"),
+                (r"\bgold\s+dragon\b", "Dragon Instinct (Gold (Fire))"),
+                (r"\bblue\s+dragon\b", "Dragon Instinct (Blue (Electricity))"),
+                (r"\bbronze\s+dragon\b", "Dragon Instinct (Bronze (Electricity))"),
+                (r"\bblack\s+dragon\b", "Dragon Instinct (Black (Acid))"),
+                (r"\bgreen\s+dragon\b", "Dragon Instinct (Green (Poison))"),
+                (r"\bwhite\s+dragon\b", "Dragon Instinct (White (Cold))"),
+                (r"\bsilver\s+dragon\b", "Dragon Instinct (Silver (Cold))"),
+            ]:
+                if _re.search(pat, text_lower) or _re.search(pat, sub_cur):
+                    matched_instinct = full_name
+                    break
+
+            if not matched_instinct and ("dragon" in text_lower or "dragon" in sub_cur):
+                for color_key, full_name in [
+                    ("red", "Dragon Instinct (Red (Fire))"),
+                    ("gold", "Dragon Instinct (Gold (Fire))"),
+                    ("blue", "Dragon Instinct (Blue (Electricity))"),
+                    ("bronze", "Dragon Instinct (Bronze (Electricity))"),
+                    ("black", "Dragon Instinct (Black (Acid))"),
+                    ("green", "Dragon Instinct (Green (Poison))"),
+                    ("white", "Dragon Instinct (White (Cold))"),
+                    ("silver", "Dragon Instinct (Silver (Cold))"),
+                ]:
+                    if _re.search(rf"\b{color_key}\b", text_lower) or _re.search(rf"\b{color_key}\b", sub_cur):
+                        matched_instinct = full_name
+                        break
+                if not matched_instinct:
+                    matched_instinct = "Dragon Instinct (Red (Fire))"
+
+            if not matched_instinct:
+                for pat, inst_name in [
+                    (r"\bgiant\s+instinct\b|\bgiant\s+barbarian\b", "Giant Instinct"),
+                    (r"\banimal\s+instinct\b|\banimal\s+barbarian\b", "Animal Instinct"),
+                    (r"\bfury\s+instinct\b|\bfury\s+barbarian\b", "Fury Instinct"),
+                    (r"\bspirit\s+instinct\b|\bspirit\s+barbarian\b", "Spirit Instinct"),
+                    (r"\belemental\s+instinct\b|\belemental\s+barbarian\b", "Elemental Instinct"),
+                    (r"\bsuperstition\s+instinct\b|\bsuperstition\s+barbarian\b", "Superstition Instinct"),
+                ]:
+                    if _re.search(pat, text_lower) or _re.search(pat, sub_cur):
+                        matched_instinct = inst_name
+                        break
+
+            if matched_instinct:
+                spec.subclass = matched_instinct
+
         # 3. Archetype / Multiclass detection
         def _clean_archetype_phrase(raw: str) -> str:
             s = re.sub(r"\s+(?:archetype|dedication)\s*$", "", (raw or "").lower(), flags=re.I).strip()
