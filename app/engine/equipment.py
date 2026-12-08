@@ -562,22 +562,42 @@ def select_class_weapons(
     def _is_ranged_entry(w: Dict[str, Any]) -> bool:
         if w.get("range") is not None:
             return True
+        w_name = str(w.get("name") or "").lower()
         props_blob = " ".join([
+            w_name,
             str(w.get("range_increment") or ""),
             str(w.get("reload") or ""),
             " ".join(str(t) for t in (w.get("traits") or [])),
         ]).lower()
-        return any(tok in props_blob for tok in ("range", "thrown", "volley", "propulsive", "reload"))
+        ranged_tokens = (
+            "range", "thrown", "volley", "propulsive", "reload",
+            "bow", "crossbow", "sling", "dart", "javelin",
+            "pistol", "musket", "rifle", "arquebus", "blunderbuss",
+            "boomerang", "chakram", "shuriken", "blowgun",
+        )
+        return any(tok in props_blob for tok in ranged_tokens)
+
+    all_ranged_pool = [w for w in (MARTIAL_RANGED + SIMPLE_RANGED) if _is_ranged_entry(w)]
+    all_melee_pool = [w for w in (MARTIAL_TWO_HANDED + MARTIAL_ONE_HANDED + MARTIAL_FINESSE + SIMPLE_MELEE) if not _is_ranged_entry(w)]
+
+    wants_ranged_focus = any(tok in arch_lower for tok in ("unexpected sharpshooter", "sharpshooter", "archer", "sniper", "gunslinger"))
+
+    if wants_ranged_focus and all_ranged_pool:
+        primary_wep = random.choice([w for w in eligible_primary if _is_ranged_entry(w)] or all_ranged_pool)
+        melee_pool = [w for w in eligible_primary if not _is_ranged_entry(w) and w.get("name") != primary_wep.get("name")]
+        if not melee_pool:
+            melee_pool = [w for w in all_melee_pool if w.get("name") != primary_wep.get("name")]
+        secondary_wep = random.choice(melee_pool) if melee_pool else random.choice(all_melee_pool)
+        return [primary_wep, secondary_wep]
 
     primary_wep = random.choice(eligible_primary)
-    # Keep secondary backup distinct: ranged backup when primary is melee, or melee backup when primary is ranged
     primary_is_ranged = _is_ranged_entry(primary_wep)
     if primary_is_ranged:
         melee_backups = [w for w in eligible_secondary if not _is_ranged_entry(w) and w.get("name") != primary_wep.get("name")]
         backup_candidates = melee_backups or [w for w in (SIMPLE_MELEE + MARTIAL_ONE_HANDED) if w.get("name") != primary_wep.get("name")]
     else:
         ranged_backups = [w for w in eligible_secondary if _is_ranged_entry(w) and w.get("name") != primary_wep.get("name")]
-        fallback_ranged = [w for w in (MARTIAL_RANGED + SIMPLE_RANGED) if _is_ranged_entry(w) and w.get("name") != primary_wep.get("name")]
+        fallback_ranged = [w for w in all_ranged_pool if w.get("name") != primary_wep.get("name")]
         backup_candidates = ranged_backups or fallback_ranged
 
     secondary_wep = random.choice(backup_candidates) if backup_candidates else random.choice(eligible_secondary)
