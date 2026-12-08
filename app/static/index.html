@@ -2599,10 +2599,17 @@ function updateHeritageDropdown() {
       if (container) {
         container.innerHTML = "";
         const allPartners = [];
-        if (data.companion && data.companion.name) allPartners.push(data.companion);
-        if (Array.isArray(data.additional_partners)) {
-          data.additional_partners.forEach(p => { if (p && p.name) allPartners.push(p); });
-        }
+        const seenScreenPartners = new Set();
+        const pushScreenPartner = (p) => {
+          if (!p || typeof p !== "object" || !p.name) return;
+          const k = `${String(p.name).toLowerCase()}|${String(p.creature_type || "").toLowerCase()}|${String(p.sub_type || "").toLowerCase()}`;
+          if (seenScreenPartners.has(k)) return;
+          seenScreenPartners.add(k);
+          allPartners.push(p);
+        };
+        if (Array.isArray(data.companions)) data.companions.forEach(pushScreenPartner);
+        if (data.companion) pushScreenPartner(data.companion);
+        if (Array.isArray(data.additional_partners)) data.additional_partners.forEach(pushScreenPartner);
 
         allPartners.forEach((comp) => {
           const isEidolon = (comp.creature_type || "").toLowerCase().includes("eidolon");

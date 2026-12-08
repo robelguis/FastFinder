@@ -3493,11 +3493,14 @@ class PF2eGenerator:
                     _st.traits = _tr
 
         if companion_species and collected_partners:
-            comp0 = collected_partners[0]
-            if hasattr(comp0, "species"):
-                comp0.species = companion_species
-            if hasattr(comp0, "creature_type") and comp0.creature_type == "Animal Companion":
-                comp0.creature_type = f"Animal Companion ({companion_species})"
+            target_comp = next(
+                (p for p in collected_partners if "familiar" not in f"{getattr(p, 'creature_type', '') or ''} {getattr(p, 'sub_type', '') or ''}".lower()),
+                collected_partners[0],
+            )
+            if hasattr(target_comp, "species"):
+                target_comp.species = companion_species
+            if hasattr(target_comp, "creature_type") and target_comp.creature_type == "Animal Companion":
+                target_comp.creature_type = f"Animal Companion ({companion_species})"
 
         primary_companion = collected_partners[0] if collected_partners else None
         extra_partners = collected_partners[1:] if len(collected_partners) > 1 else []
