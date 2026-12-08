@@ -396,8 +396,23 @@ USER CONCEPT: "{concept_text}"
         llm_bg = (llm_data.get("background") or "").lower()
         spec.background = self.background_map.get(llm_bg) or self._match_longest_phrase(text_lower, self.background_map)
 
+        text_without_dedications = re.sub(
+            r"\b([a-z][a-z\s-]{1,24}?)\s+(?:dedication|archetype)\b",
+            " ",
+            text_lower,
+        )
+        matched_non_ded_cls = self._match_longest_phrase(text_without_dedications, self.class_map)
         llm_cls = (llm_data.get("character_class") or "").lower()
-        spec.character_class = self.class_map.get(llm_cls) or self._match_longest_phrase(text_lower, self.class_map)
+        resolved_llm_cls = self.class_map.get(llm_cls)
+        if (
+            resolved_llm_cls
+            and matched_non_ded_cls
+            and resolved_llm_cls.lower() != matched_non_ded_cls.lower()
+            and re.search(rf"\b{re.escape(resolved_llm_cls.lower())}\s+(?:dedication|archetype)\b", text_lower)
+        ):
+            spec.character_class = matched_non_ded_cls
+        else:
+            spec.character_class = resolved_llm_cls or matched_non_ded_cls or self._match_longest_phrase(text_lower, self.class_map)
 
         spec.subclass = llm_data.get("subclass") or None
 
