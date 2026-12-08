@@ -3265,6 +3265,35 @@ class PF2eGenerator:
         )
         _append_feat_granted_skill_feats(chosen_feats, getattr(self, "feats", []), level)
 
+        collected_partners = sync_feat_partners(
+            existing_partners=collected_partners,
+            chosen_feats=chosen_feats,
+            archetype_name=resolved_arch_name,
+            class_name=cls["name"],
+            level=level,
+            master_ac=calculated_ac,
+            master_fort=fort_prof.modifier,
+            master_ref=ref_prof.modifier,
+            master_will=will_prof.modifier,
+            master_perception=perception_prof.modifier,
+            master_hp=total_hp,
+            concept_text=concept_text,
+            ancestry_name=anc_label,
+            heritage_name=heritage_name or "",
+            background_name=background_name or "",
+            subclass_name=sub_name or "",
+        )
+        if collected_partners:
+            _sub_low_p = str(getattr(subclass_obj, "name", "") or "").lower()
+            _cls_low_p = str(cls.get("name") or "").lower()
+            if "leaf" in _sub_low_p or _cls_low_p == "witch":
+                def _partner_rank(p_obj):
+                    blob = f"{getattr(p_obj, 'creature_type', '') or ''} {getattr(p_obj, 'sub_type', '') or ''} {getattr(p_obj, 'stage', '') or ''}".lower()
+                    return 0 if "familiar" in blob else 1
+                collected_partners = sorted(collected_partners, key=_partner_rank)
+        primary_companion = collected_partners[0] if collected_partners else None
+        extra_partners = collected_partners[1:] if len(collected_partners) > 1 else []
+
         if equipment_loadout is not None and hasattr(equipment_loadout, "strikes"):
             _strike_cls = type(equipment_loadout.strikes[0]) if equipment_loadout.strikes else Strike
             _nat_built = _extract_natural_strikes_from_build(
