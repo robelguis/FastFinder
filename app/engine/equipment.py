@@ -1094,8 +1094,13 @@ def resolve_equipment(
             | {w["name"].lower() for w in VANGUARD_FIREARMS}
             | {"longspear", "elven curve blade", "elven branched spear", "halfling sling staff", "crossbow"}
         )
-        p_name = raw_weps[0].get("name", "").lower() if raw_weps else ""
-        use_shield = p_name not in two_hand_names and "bow" not in p_name and "crossbow" not in p_name
+        one_hand_weps = [
+            w for w in raw_weps
+            if w.get("name", "").lower() not in two_hand_names
+            and "bow" not in w.get("name", "").lower()
+            and "crossbow" not in w.get("name", "").lower()
+        ]
+        use_shield = True if one_hand_weps or not raw_weps else False
     else:
         use_shield = _should_equip_shield(
             cls_key=cls_key,

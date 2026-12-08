@@ -764,6 +764,57 @@ USER CONCEPT: "{concept_text}"
         if spec.archetype:
             reqs.append(LevelRequirement(f"{spec.archetype} Dedication feat slot", 2))
 
+        if spec.wants_shield and spec.shield_kind:
+            _shield_min_levels = {
+                "burr shield": 2,
+                "clockwork shield": 3,
+                "clockwork shield (greater)": 7,
+                "adamantine buckler (minor)": 8,
+                "adamantine buckler (major)": 16,
+                "adamantine shield (minor)": 8,
+                "adamantine shield (major)": 16,
+                "cold iron buckler (low-grade)": 2,
+                "cold iron buckler (standard-grade)": 7,
+                "cold iron buckler (high-grade)": 15,
+                "cold iron shield (low-grade)": 2,
+                "cold iron shield (standard-grade)": 7,
+                "cold iron shield (high-grade)": 15,
+                "black dragonhide buckler": 8,
+                "black dragonhide buckler (high-grade)": 16,
+                "broadleaf shield": 4,
+                "broadleaf shield (greater)": 8,
+                "broadleaf shield (major)": 12,
+                "broadleaf shield (true)": 16,
+                "arrow-catching shield": 11,
+                "blessed shield": 13,
+                "blood shield": 12,
+                "bloodroot shield": 9,
+                "barrier shield": 7,
+                "arctic worm chitin shield": 7,
+                "animal shield": 6,
+                "bark shield": 4,
+                "bone shield": 3,
+                "body shield": 5,
+                "carbon shield": 6,
+                "chitinous shield": 3,
+                "agile shield grip": 3,
+                "acavna's shield": 18,
+                "ablative shield plating (lesser)": 3,
+                "ablative shield plating (moderate)": 6,
+                "ablative shield plating (greater)": 10,
+                "ablative shield plating (major)": 14,
+                "ablative shield plating (true)": 18,
+                "steel shield (minor)": 4,
+                "steel shield (lesser)": 7,
+                "steel shield (moderate)": 10,
+                "steel shield (greater)": 13,
+                "steel shield (major)": 16,
+                "steel shield (supreme)": 19,
+            }
+            sh_lvl = _shield_min_levels.get(spec.shield_kind.strip().lower(), 1)
+            if sh_lvl > 1:
+                reqs.append(LevelRequirement(f'Shield "{spec.shield_kind}"', sh_lvl))
+
         if spec.wants_companion:
             cls_l = (spec.character_class or "").lower()
             arch_l = (spec.archetype or "").lower()
