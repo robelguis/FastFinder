@@ -685,7 +685,62 @@ USER CONCEPT: "{concept_text}"
             spec.wants_shield = False
         elif re.search(r"\b(?:shield|buckler)\b", text_lower):
             spec.wants_shield = True
-            spec.shield_kind = "Buckler" if "buckler" in text_lower else "Steel Shield"
+            _specific_shields = [
+                ("ablative shield plating (true)", "Ablative Shield Plating (True)"),
+                ("ablative shield plating (major)", "Ablative Shield Plating (Major)"),
+                ("ablative shield plating (greater)", "Ablative Shield Plating (Greater)"),
+                ("ablative shield plating (moderate)", "Ablative Shield Plating (Moderate)"),
+                ("ablative shield plating (lesser)", "Ablative Shield Plating (Lesser)"),
+                ("adamantine buckler (major)", "Adamantine Buckler (Major)"),
+                ("adamantine buckler (minor)", "Adamantine Buckler (Minor)"),
+                ("adamantine shield (major)", "Adamantine Shield (Major)"),
+                ("adamantine shield (minor)", "Adamantine Shield (Minor)"),
+                ("cold iron buckler (high-grade)", "Cold Iron Buckler (High-Grade)"),
+                ("cold iron buckler (standard-grade)", "Cold Iron Buckler (Standard-Grade)"),
+                ("cold iron buckler (low-grade)", "Cold Iron Buckler (Low-Grade)"),
+                ("cold iron shield (high-grade)", "Cold Iron Shield (High-Grade)"),
+                ("cold iron shield (standard-grade)", "Cold Iron Shield (Standard-Grade)"),
+                ("cold iron shield (low-grade)", "Cold Iron Shield (Low-Grade)"),
+                ("black dragonhide buckler (high-grade)", "Black Dragonhide Buckler (High-Grade)"),
+                ("black dragonhide buckler", "Black Dragonhide Buckler"),
+                ("broadleaf shield (greater)", "Broadleaf Shield (Greater)"),
+                ("broadleaf shield (major)", "Broadleaf Shield (Major)"),
+                ("broadleaf shield (true)", "Broadleaf Shield (True)"),
+                ("clockwork shield (greater)", "Clockwork Shield (Greater)"),
+                ("arctic worm chitin shield", "Arctic Worm Chitin Shield"),
+                ("arrow-catching shield", "Arrow-Catching Shield"),
+                ("arrow catching shield", "Arrow-Catching Shield"),
+                ("steel shield (supreme)", "Steel Shield (Supreme)"),
+                ("steel shield (major)", "Steel Shield (Major)"),
+                ("steel shield (greater)", "Steel Shield (Greater)"),
+                ("steel shield (moderate)", "Steel Shield (Moderate)"),
+                ("steel shield (lesser)", "Steel Shield (Lesser)"),
+                ("steel shield (minor)", "Steel Shield (Minor)"),
+                ("agile shield grip", "Agile Shield Grip"),
+                ("acavna\'s shield", "Acavna's Shield"),
+                ("acavna shield", "Acavna's Shield"),
+                ("broadleaf shield", "Broadleaf Shield"),
+                ("chitinous shield", "Chitinous Shield"),
+                ("clockwork shield", "Clockwork Shield"),
+                ("bloodroot shield", "Bloodroot Shield"),
+                ("blessed shield", "Blessed Shield"),
+                ("barrier shield", "Barrier Shield"),
+                ("animal shield", "Animal Shield"),
+                ("blood shield", "Blood Shield"),
+                ("body shield", "Body Shield"),
+                ("bone shield", "Bone Shield"),
+                ("burr shield", "Burr Shield"),
+                ("carbon shield", "Carbon Shield"),
+                ("bark shield", "Bark Shield"),
+                ("steel shield", "Steel Shield"),
+                ("buckler", "Buckler"),
+            ]
+            matched_shield = None
+            for kw, label in sorted(_specific_shields, key=lambda x: len(x[0]), reverse=True):
+                if re.search(r"\b" + re.escape(kw) + r"\b", text_lower):
+                    matched_shield = label
+                    break
+            spec.shield_kind = matched_shield or ("Buckler" if "buckler" in text_lower else "Steel Shield")
 
         for akw, aname in _ARMOR_INTENT_KEYWORDS:
             if re.search(r"\b" + re.escape(akw) + r"\b", text_lower):
