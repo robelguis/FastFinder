@@ -3268,7 +3268,7 @@ class PF2eGenerator:
         collected_partners = sync_feat_partners(
             existing_partners=collected_partners,
             chosen_feats=chosen_feats,
-            archetype_name=resolved_arch_name,
+            archetype_name=archetype_name,
             class_name=cls["name"],
             level=level,
             master_ac=calculated_ac,
