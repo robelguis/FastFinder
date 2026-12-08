@@ -412,6 +412,14 @@ def calculate_feat_weight(
                     break
             break
 
+    non_casters = {
+        "barbarian", "fighter", "monk", "rogue", "ranger",
+        "swashbuckler", "gunslinger", "inventor", "investigator",
+        "commander", "guardian",
+    }
+    if feat_name_lower == "bone magic" and cls_key in non_casters and "bone magic" not in owned_lower:
+        return 0.001
+
     # 1c. Hard-depress redundant base stances if already in a stance family (martial stance classes only)
     is_candidate_stance = cls_key in ("monk", "fighter", "swashbuckler") and (
         "stance" in clean_feat_name or "stance" in [t.lower() for t in feat.get("traits", [])]

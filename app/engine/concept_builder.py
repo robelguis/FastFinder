@@ -367,6 +367,32 @@ USER CONCEPT: "{concept_text}"
                         spec.heritage = vh_name
                         break
 
+        if not spec.heritage:
+            from app.engine.heritages import ANCESTRY_HERITAGES
+            anc_key = (spec.ancestry or "").strip().lower()
+            candidate_heritages = list(ANCESTRY_HERITAGES.get(anc_key, []))
+            if not candidate_heritages:
+                for _k, _hlist in ANCESTRY_HERITAGES.items():
+                    candidate_heritages.extend(_hlist)
+            # Match longest heritage name or distinctive leading word first
+            matched_h = None
+            best_len = 0
+            for h_item in candidate_heritages:
+                h_name = (h_item.get("name") or "").strip()
+                if not h_name:
+                    continue
+                h_low = h_name.lower()
+                if re.search(rf"\b{re.escape(h_low)}\b", text_lower) and len(h_low) > best_len:
+                    matched_h = h_name
+                    best_len = len(h_low)
+                else:
+                    lead_tok = h_low.split()[0] if h_low.split() else ""
+                    if len(lead_tok) >= 4 and re.search(rf"\b{re.escape(lead_tok)}\b", text_lower) and len(lead_tok) > best_len:
+                        matched_h = h_name
+                        best_len = len(lead_tok)
+            if matched_h:
+                spec.heritage = matched_h
+
         llm_bg = (llm_data.get("background") or "").lower()
         spec.background = self.background_map.get(llm_bg) or self._match_longest_phrase(text_lower, self.background_map)
 
