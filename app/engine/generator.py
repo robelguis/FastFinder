@@ -3264,6 +3264,20 @@ class PF2eGenerator:
             level,
         )
         _append_feat_granted_skill_feats(chosen_feats, getattr(self, "feats", []), level)
+        if level >= 2 and archetype_name:
+            _arch_clean = str(archetype_name).strip()
+            _ded_name = _arch_clean if _arch_clean.lower().endswith("dedication") else f"{_arch_clean} Dedication"
+            if not any(_ded_name.lower() == str(getattr(f, "name", "") or "").strip().lower() for f in chosen_feats):
+                chosen_feats.append(
+                    FeatSummary(
+                        id=f"feat-dedication-{_ded_name.lower().replace(' ', '-')}",
+                        name=_ded_name,
+                        category="Archetype",
+                        action_cost=None,
+                        traits=["Archetype", "Dedication"],
+                        description=archetype_description or f"You gain the {_ded_name} archetype feat.",
+                    )
+                )
 
         collected_partners = sync_feat_partners(
             existing_partners=collected_partners,
@@ -3394,6 +3408,20 @@ class PF2eGenerator:
                 weapon_lookup=_get_equipment_weapon_lookup(),
                 sneak_attack_dice=sneak_dice_val,
             )
+            if not strict_only_weapon and not any(_is_ranged_weapon_entry(s) for s in (equipment_loadout.strikes or [])):
+                for _r_cand in ("Shortbow", "Longbow", "Composite Shortbow", "Crossbow", "Sling"):
+                    try:
+                        _r_strike = _build_weapon_strike_entry(_r_cand, level, mods, cls["name"], _strike_cls)
+                        if _r_strike is not None:
+                            equipment_loadout.strikes = _dedupe_strikes(list(equipment_loadout.strikes or []) + [_r_strike])
+                            if hasattr(equipment_loadout, "weapons") and isinstance(equipment_loadout.weapons, list):
+                                _r_clean = _RE_RUNE_PREFIX.sub("", str(getattr(_r_strike, "name", None) or _r_cand)).strip()
+                                if _r_clean and not any(_r_clean.lower() in str(getattr(w, "name", None) or (w.get("name") if isinstance(w, dict) else w) or "").lower() for w in equipment_loadout.weapons):
+                                    from app.engine.models import Item as _EqItem
+                                    equipment_loadout.weapons.append(_EqItem(name=_r_clean))
+                            break
+                    except Exception:
+                        continue
             # Surface Awakened Animal natural attack from heritage description / AWAKENED_ANIMAL_SPECIES
             if "awakened animal" in (anc.get("name") or "").lower():
                 from app.engine.heritages import AWAKENED_ANIMAL_SPECIES
