@@ -745,33 +745,48 @@ def scale_existing_companion(companion_data: dict, old_level: int, target_level:
         return comp
 
     creature_type = (comp.get("creature_type") or "").lower()
+    sub_type = (comp.get("sub_type") or "").lower()
     c_stage = (comp.get("stage") or "").lower()
-    if "eidolon" in creature_type:
+    is_familiar = any(k in creature_type or k in sub_type or k in c_stage for k in ("familiar", "pet"))
+    is_eidolon = "eidolon" in creature_type or "eidolon" in sub_type
+
+    if is_eidolon:
         comp["hp"] = master_hp
-    elif any(k in creature_type or k in c_stage for k in ("familiar", "pet")):
+        return comp
+
+    if is_familiar:
         comp["hp"] = 5 * target_level
-    else:
-        from app.engine.companions import resolve_companion
-        existing_name = comp.get("name", "")
-        species_hint = (comp.get("creature_type") or existing_name or "bear").strip()
-        is_mature = target_level >= 4 or "mature" in c_stage or "specialized" in c_stage
-        feats_hint = ["Mature Animal Companion"] if is_mature else []
-        rebuilt = resolve_companion(
-            class_name="Ranger",
-            feats=feats_hint,
-            archetype=None,
-            level=target_level,
-            concept_text=species_hint,
-        )
-        if rebuilt is not None:
-            rebuilt_dict = rebuilt.model_dump()
-            if existing_name:
-                rebuilt_dict["name"] = existing_name
-            return rebuilt_dict
+        comp["ac"] = _parse_int_bonus(comp.get("ac", 16), 16) + level_delta
+        comp["fortitude"] = _parse_int_bonus(comp.get("fortitude", 5), 5) + level_delta
+        comp["reflex"] = _parse_int_bonus(comp.get("reflex", 5), 5) + level_delta
+        comp["will"] = _parse_int_bonus(comp.get("will", 5), 5) + level_delta
+        comp["perception"] = _parse_int_bonus(comp.get("perception", 4), 4) + level_delta
+        return comp
 
-        comp["hp"] = comp.get("hp", 20) + (level_delta * 8)
+    from app.engine.companions import resolve_companion
+    existing_name = comp.get("name", "")
+    raw_species = (comp.get("species") or comp.get("creature_type") or existing_name or "bear").strip()
+    if raw_species.lower().startswith("animal companion (") and raw_species.endswith(")"):
+        raw_species = raw_species[len("animal companion ("):-1].strip()
+    is_mature = target_level >= 4 or "mature" in c_stage or "specialized" in c_stage
+    feats_hint = ["Mature Animal Companion"] if is_mature else []
+    rebuilt = resolve_companion(
+        class_name="Ranger",
+        feats=feats_hint,
+        archetype=None,
+        level=target_level,
+        concept_text=raw_species,
+    )
+    if rebuilt is not None:
+        rebuilt_dict = rebuilt.model_dump()
+        if existing_name:
+            rebuilt_dict["name"] = existing_name
+        if comp.get("species"):
+            rebuilt_dict["species"] = comp["species"]
+        return rebuilt_dict
 
-    stage_bump = 2 if (old_level < 4 and target_level >= 4 and "eidolon" not in creature_type) else 0
+    comp["hp"] = comp.get("hp", 20) + (level_delta * 8)
+    stage_bump = 2 if (old_level < 4 and target_level >= 4) else 0
     total_stat_boost = level_delta + stage_bump
     comp["ac"] = _parse_int_bonus(comp.get("ac", 16), 16) + total_stat_boost
     comp["fortitude"] = _parse_int_bonus(comp.get("fortitude", 5), 5) + total_stat_boost
