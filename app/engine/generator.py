@@ -3161,8 +3161,11 @@ class PF2eGenerator:
                 assigned_lower.add(picked_lang.lower())
 
         if (
-            "ostilli host" in arch_str
-            or any("ostilli host" in f.name.lower() or "ostilli symbiote" in f.name.lower() for f in chosen_feats)
+            "surki" in (anc_label or "").lower()
+            and (
+                "ostilli host" in arch_str
+                or any("ostilli host" in f.name.lower() or "ostilli symbiote" in f.name.lower() for f in chosen_feats)
+            )
         ):
             apply_ostilli_host_graft(chosen_feats, equipment_loadout, level)
 
@@ -3986,7 +3989,7 @@ class PF2eGenerator:
             mods[a] = min(4, mods[a])
 
         if not archetype_data and use_dedication and level >= 2:
-            archetype_data = pick_archetype(cls["name"], {}, mods, self.feats)
+            archetype_data = pick_archetype(cls["name"], {}, mods, self.feats, ancestry_name=anc.get("name"), heritage_name=heritage_data.get("name", ""))
 
         # If a spellcasting-gated archetype (e.g. Time Mage Dedication) is requested on a non-caster at L8+,
         # unlock spellcasting legally via Wizard Dedication (L2) -> Basic Wizard Spellcasting (L4) -> Wizard feat (L6)
@@ -5243,7 +5246,7 @@ class PF2eGenerator:
                 if isinstance(cf, dict) and cf.get("name")
             }
             for _attempt in range(8):
-                cand_arch = pick_archetype(cls["name"], _pre_sk_ranks, mods, self.feats)
+                cand_arch = pick_archetype(cls["name"], _pre_sk_ranks, mods, self.feats, ancestry_name=anc.get("name"), heritage_name=heritage_data.get("name", ""))
                 if not cand_arch or not cand_arch.get("name"):
                     break
                 ded_feat_name = f"{cand_arch['name']} Dedication"

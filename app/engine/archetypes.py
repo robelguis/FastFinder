@@ -377,11 +377,68 @@ ARCHETYPE_RULES: Dict[str, Dict[str, Any]] = {
 }
 
 
+
+_KNOWN_ARCHETYPE_ANCESTRIES = {
+    "ostilli-host": {"surki"},
+    "ostilli host": {"surki"},
+}
+
+def _matches_ancestry_requirement(
+    feat_or_rule: Optional[Dict[str, Any]],
+    ancestry_name: Optional[str],
+    heritage_name: Optional[str] = None,
+    arch_key: Optional[str] = None,
+) -> bool:
+    if not ancestry_name:
+        return True
+    anc_low = ancestry_name.strip().lower()
+    her_low = (heritage_name or "").strip().lower()
+    owned_tokens = {t for t in (anc_low, her_low) if t}
+
+    if arch_key:
+        req_known = _KNOWN_ARCHETYPE_ANCESTRIES.get(arch_key.strip().lower())
+        if req_known and not any(req in tok for req in req_known for tok in owned_tokens):
+            return False
+
+    if not isinstance(feat_or_rule, dict):
+        return True
+
+    req_anc = feat_or_rule.get("req_ancestry")
+    if req_anc:
+        allowed = {str(req_anc).strip().lower()} if isinstance(req_anc, str) else {str(x).strip().lower() for x in req_anc}
+        if allowed and not any(a in tok for a in allowed for tok in owned_tokens):
+            return False
+
+    prereq_texts = [str(p).lower() for p in (feat_or_rule.get("prerequisites") or []) if p]
+    desc_low = str(feat_or_rule.get("description") or "").lower()
+    combined = " ; ".join(prereq_texts + ([desc_low] if desc_low else []))
+    if not combined:
+        return True
+
+    import re
+    required_ancestries = set()
+    for pat in (
+        r"access\s+([a-z][a-z\s'-]{1,30}?)\s+ancestry",
+        r"([a-z][a-z\s'-]{1,30}?)\s+ancestry\s+prerequisite",
+        r"you\s+must\s+be\s+(?:a|an)\s+([a-z][a-z\s'-]{1,30}?)(?:\.|,|;|\s+to\s+|\s+with\s+)",
+    ):
+        for m in re.finditer(pat, combined):
+            cand_anc = m.group(1).strip()
+            if cand_anc and cand_anc not in {"your", "that", "any", "the", "a", "an"}:
+                required_ancestries.add(cand_anc)
+
+    if required_ancestries and not any(req in tok for req in required_ancestries for tok in owned_tokens):
+        return False
+
+    return True
+
 def is_archetype_eligible(
     arch_key: str,
     skill_ranks: Dict[str, int],
     mods: Dict[str, int],
-    excluded_class: str
+    excluded_class: str,
+    ancestry_name: Optional[str] = None,
+    heritage_name: Optional[str] = None,
 ) -> bool:
     if arch_key.startswith(excluded_class.lower()):
         return False
@@ -410,6 +467,9 @@ def is_archetype_eligible(
         if not satisfied:
             return False
 
+    if not _matches_ancestry_requirement(rule, ancestry_name, heritage_name, arch_key=arch_key):
+        return False
+
     return True
 
 
@@ -417,7 +477,9 @@ def pick_archetype(
     excluded_class: str,
     skill_ranks: Dict[str, int] = None,
     mods: Dict[str, int] = None,
-    all_feats: List[Dict[str, Any]] = None
+    all_feats: List[Dict[str, Any]] = None,
+    ancestry_name: Optional[str] = None,
+    heritage_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     exc = excluded_class.lower()
     skill_ranks = skill_ranks or {}
@@ -450,6 +512,8 @@ def pick_archetype(
         for cand in candidate_names:
             ded_feat = ded_by_clean_name.get(cand.strip().lower())
             if ded_feat:
+                if not _matches_ancestry_requirement(ded_feat, ancestry_name, heritage_name, arch_key=cand):
+                    continue
                 ftraits_low = [t.lower() for t in (ded_feat.get("traits") or [])]
                 # Class archetypes require matching class/subclass/spellcasting prereqs via check_feat_prerequisites
                 ok = check_feat_prerequisites(
@@ -477,10 +541,14 @@ def pick_archetype(
     # Fallback to curated catalog
     eligible = [
         k for k in ARCHETYPES_CATALOG.keys()
-        if is_archetype_eligible(k, skill_ranks, mods, exc)
+        if is_archetype_eligible(k, skill_ranks, mods, exc, ancestry_name=ancestry_name, heritage_name=heritage_name)
     ]
     if not eligible:
-        eligible = [k for k in ARCHETYPES_CATALOG.keys() if not k.startswith(exc)]
+        eligible = [
+            k for k in ARCHETYPES_CATALOG.keys()
+            if not k.startswith(exc)
+            and _matches_ancestry_requirement(ARCHETYPE_RULES.get(k), ancestry_name, heritage_name, arch_key=k)
+        ]
 
     chosen_key = random.choice(eligible)
     arch = dict(ARCHETYPES_CATALOG[chosen_key])
