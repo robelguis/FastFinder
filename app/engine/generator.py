@@ -3989,7 +3989,7 @@ class PF2eGenerator:
             mods[a] = min(4, mods[a])
 
         if not archetype_data and use_dedication and level >= 2:
-            archetype_data = pick_archetype(cls["name"], {}, mods, self.feats, ancestry_name=anc.get("name"), heritage_name=heritage_data.get("name", ""))
+            archetype_data = pick_archetype(cls["name"], {}, mods, self.feats, ancestry_name=anc.get("name"), heritage_name=current_char.get("heritage", ""))
 
         # If a spellcasting-gated archetype (e.g. Time Mage Dedication) is requested on a non-caster at L8+,
         # unlock spellcasting legally via Wizard Dedication (L2) -> Basic Wizard Spellcasting (L4) -> Wizard feat (L6)
@@ -4053,7 +4053,7 @@ class PF2eGenerator:
         gate_elements = extract_gate_elements(sub_n_val) if cls_name_lower == "kineticist" else set()
         chosen_feats: List[FeatSummary] = []
         added_feat_names: Set[str] = set()
-        is_non_versatile = "versatile" not in heritage_data.get("name", "").lower()
+        is_non_versatile = "versatile" not in current_char.get("heritage", "").lower()
 
         pinned_req_feats = [
             matched
@@ -4210,7 +4210,7 @@ class PF2eGenerator:
 
         # Level 1: Ancestry Feat
         anc_l1 = anc["name"].lower()
-        anc_traits_l1 = _ancestry_feat_traits(anc["name"], heritage_data.get("name", ""))
+        anc_traits_l1 = _ancestry_feat_traits(anc["name"], current_char.get("heritage", ""))
         skills_l1 = _skill_ranks_at(1)
         pinned_anc1 = _pop_pinned("ancestry", 1, traits_filter=anc_l1) or _pop_pinned("ancestry", 1)
         if pinned_anc1:
@@ -4250,7 +4250,7 @@ class PF2eGenerator:
                     _record_feat(random.choice(lvl1_anc_feats), "Ancestry (Level 1)")
 
         # Level 1 Heritage bonus feats (Versatile Human / Ancient Elf)
-        her_low = heritage_data.get("name", "").lower()
+        her_low = current_char.get("heritage", "").lower()
         if "versatile human" in her_low:
             v_gen = [
                 f for f in self.feats
@@ -4941,7 +4941,7 @@ class PF2eGenerator:
             all_skills=all_skills,
             equipment_loadout=equipment_loadout,
             chosen_feats=chosen_feats,
-            traits=sorted(_ancestry_feat_traits(anc["name"], heritage_data.get("name", ""))) + [cls["name"].lower()],
+            traits=sorted(_ancestry_feat_traits(anc["name"], current_char.get("heritage", ""))) + [cls["name"].lower()],
             existing_languages=assigned_langs,
             old_int=mods.get("int", 0),
             concept_text=concept_text,
@@ -5246,7 +5246,7 @@ class PF2eGenerator:
                 if isinstance(cf, dict) and cf.get("name")
             }
             for _attempt in range(8):
-                cand_arch = pick_archetype(cls["name"], _pre_sk_ranks, mods, self.feats, ancestry_name=anc.get("name"), heritage_name=heritage_data.get("name", ""))
+                cand_arch = pick_archetype(cls["name"], _pre_sk_ranks, mods, self.feats, ancestry_name=anc.get("name"), heritage_name=current_char.get("heritage", ""))
                 if not cand_arch or not cand_arch.get("name"):
                     break
                 ded_feat_name = f"{cand_arch['name']} Dedication"
