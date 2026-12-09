@@ -2254,6 +2254,21 @@ def _sync_deity_focus_spells(sheet: CharacterSheet) -> CharacterSheet:
     chosen_doms = list(getattr(deity_obj, "chosen_domains", None) or [])
     if not chosen_doms:
         return sheet
+    cls_l = str(getattr(sheet, "character_class", "") or "").lower()
+    feat_names_l = {
+        str(getattr(f, "name", "") or (f.get("name") if isinstance(f, dict) else "") or "").lower()
+        for f in (getattr(sheet, "feats", None) or [])
+    }
+    has_domain_feature = (
+        cls_l in {"cleric", "champion", "oracle"}
+        or any(
+            k in fn
+            for fn in feat_names_l
+            for k in ("domain initiate", "deity's domain", "domain acumen", "basic dogma", "advanced dogma", "syncretism", "splinter faith")
+        )
+    )
+    if not has_domain_feature:
+        return sheet
 
     curr_rank = max(1, (int(getattr(sheet, "level", 1) or 1) + 1) // 2)
     wis_mod = int(getattr(getattr(sheet, "attributes", None), "wis", 0) or 0)

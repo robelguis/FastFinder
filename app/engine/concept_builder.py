@@ -396,8 +396,9 @@ USER CONCEPT: "{concept_text}"
         llm_bg = (llm_data.get("background") or "").lower()
         spec.background = self.background_map.get(llm_bg) or self._match_longest_phrase(text_lower, self.background_map)
 
+        _all_cls_names_pat = "|".join(sorted((re.escape(k) for k in self.class_map.keys()), key=len, reverse=True))
         text_without_dedications = re.sub(
-            r"\b([a-z][a-z\s-]{1,24}?)\s+(?:dedication|archetype)\b",
+            rf"(?:\b(?:with|and|or|plus|using|as|for|a|an|the)\b\s+)*(?:{_all_cls_names_pat}|[a-z'-]{{2,20}}(?:\s+(?!with\b|and\b|or\b|as\b)[a-z'-]{{2,20}})?)\s+(?:dedication|archetype)\b",
             " ",
             text_lower,
         )
