@@ -3339,7 +3339,7 @@ class PF2eGenerator:
                         id="feat-archetype-barbarian-rage",
                         name="Rage",
                         category="Archetype",
-                        action_cost="1 Action",
+                        action_cost=1,
                         traits=["Archetype", "Barbarian", "Concentrate", "Rage"],
                         description=(
                             f"You tap into your inner fury{ _inst_txt }. You gain temporary HP and bonus damage "
