@@ -3329,6 +3329,24 @@ class PF2eGenerator:
                         description=archetype_description or f"You gain the {_ded_name} archetype feat.",
                     )
                 )
+            if "barbarian" in _ded_name.lower() and not any(
+                "rage" == str(getattr(f, "name", "") or "").strip().lower() for f in chosen_feats
+            ):
+                _inst_m = re.search(r"Selected Instinct:\s*([^.\n]+(?:\([^)]*\))?)", archetype_description or "", re.I)
+                _inst_txt = f" ({_inst_m.group(1).strip()})" if _inst_m else ""
+                chosen_feats.append(
+                    FeatSummary(
+                        id="feat-archetype-barbarian-rage",
+                        name="Rage",
+                        category="Archetype",
+                        action_cost="1 Action",
+                        traits=["Archetype", "Barbarian", "Concentrate", "Rage"],
+                        description=(
+                            f"You tap into your inner fury{ _inst_txt }. You gain temporary HP and bonus damage "
+                            "per archetype rules while taking a -1 penalty to AC."
+                        ),
+                    )
+                )
 
         collected_partners = sync_feat_partners(
             existing_partners=collected_partners,
