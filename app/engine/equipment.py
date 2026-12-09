@@ -236,20 +236,26 @@ def format_runed_armor_name(base_name: str, level: int) -> str:
 
 
 def format_scaled_shield_name(base_shield: str, level: int) -> str:
+    clean = (base_shield or "Shield").strip()
+    low = clean.lower()
+    is_generic = low in {"shield", "steel shield", "wooden shield", "buckler"}
+    if not is_generic:
+        return clean
     if level >= 19:
-        return f"Sturdy Shield (Supreme) [{base_shield}]"
-    if level >= 16:
-        return f"Sturdy Shield (Major) [{base_shield}]"
-    if level >= 13:
-        return f"Sturdy Shield (Greater) [{base_shield}]"
-    if level >= 10:
-        return f"Sturdy Shield (Moderate) [{base_shield}]"
-    if level >= 7:
-        return f"Sturdy Shield (Lesser) [{base_shield}]"
-    if level >= 4:
-        return f"Sturdy Shield (Minor) [{base_shield}]"
-    return base_shield
-
+        tier = "Sturdy Shield (Supreme)"
+    elif level >= 16:
+        tier = "Sturdy Shield (Major)"
+    elif level >= 13:
+        tier = "Sturdy Shield (Greater)"
+    elif level >= 10:
+        tier = "Sturdy Shield (Moderate)"
+    elif level >= 7:
+        tier = "Sturdy Shield (Lesser)"
+    elif level >= 4:
+        tier = "Sturdy Shield (Minor)"
+    else:
+        return clean
+    return tier if low == "shield" else f"{tier} ({clean})"
 PERMANENT_MAGIC_ITEMS: List[Dict[str, Any]] = [
     {"name": "Healer's Gloves", "level": 3, "cost_gp": 50, "bulk": "L", "description": "+1 item bonus to Medicine; 1/day activate to heal 2d6+7 HP."},
     {"name": "Crafter's Eyepiece", "level": 3, "cost_gp": 60, "bulk": "-", "description": "+1 item bonus to Crafting checks and repairing."},
