@@ -417,14 +417,19 @@ def resolve_character_skills(
         _f_desc = (getattr(_feat, "description", None) or (_feat.get("description") if isinstance(_feat, dict) else "") or "")
         if not _f_desc:
             continue
-        for _m_tr in re.finditer(
-            r"(?:you become trained in|you gain the trained proficiency rank in)\s+([a-z]+)(?:\s+and\s+([a-z]+))?",
-            _f_desc,
-            flags=re.IGNORECASE,
-        ):
-            for _grp in (_m_tr.group(1), _m_tr.group(2)):
-                if _grp and _grp.lower() in _skill_lookup:
-                    _grant_trained_or_substitute(_skill_lookup[_grp.lower()])
+        # Only grant skill training from archetype/dedication feats (not generic feat rule text across all feats)
+        _f_traits_low = [t.lower() for t in (getattr(_feat, "traits", None) or (_feat.get("traits") if isinstance(_feat, dict) else []) or [])]
+        if "dedication" in _fn_low or "archetype" in _f_traits_low:
+            for _m_tr in re.finditer(
+                r"(?:you become trained in|you gain the trained proficiency rank in)\s+([a-z]+)(?:\s+and\s+([a-z]+))?",
+                _f_desc,
+                flags=re.IGNORECASE,
+            ):
+                for _grp in (_m_tr.group(1), _m_tr.group(2)):
+                    if _grp and _grp.lower() in _skill_lookup:
+                        _sk_tr = _skill_lookup[_grp.lower()]
+                        if _sk_tr not in trained_skills:
+                            trained_skills.add(_sk_tr)
         for _m_ex in re.finditer(
             r"you become an expert in\s+([a-z]+)(?:\s+and\s+([a-z]+))?",
             _f_desc,
