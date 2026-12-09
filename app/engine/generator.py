@@ -3053,6 +3053,22 @@ class PF2eGenerator:
         primary_companion = collected_partners[0] if collected_partners else None
         extra_partners = collected_partners[1:] if len(collected_partners) > 1 else []
 
+        _feat_names_low = {str(getattr(f, "name", "") or "").strip().lower() for f in (chosen_feats or [])}
+        if any("celebrity dedication" in n for n in _feat_names_low) and "upstage" not in _feat_names_low:
+            chosen_feats.append(FeatSummary(
+                id="feat-celebrity-upstage",
+                name="Upstage",
+                category=f"Archetype ({archetype_name or 'Celebrity'})",
+                action_cost="reaction",
+                traits=["archetype", "celebrity", "auditory", "concentrate", "linguistic"],
+                description=(
+                    "Trigger: A creature within 30 feet attempts a Performance check or another check to entertain or draw attention, "
+                    "or uses a reaction/ability to draw focus. You attempt a Performance check against the creature's Will DC or "
+                    "Performance DC (if applicable) to steal the spotlight, imposing a -1 status penalty to their check or performance "
+                    "on a success (-2 on a critical success)."
+                ),
+            ))
+
         spellcasting_data = resolve_spellcasting(
             class_name=cls["name"],
             attribute_mods=mods,
@@ -3061,6 +3077,23 @@ class PF2eGenerator:
             feats=chosen_feats,
             concept_text=concept_text,
         )
+        if any("bone magic" in str(getattr(f, "name", "") or "").strip().lower() for f in (chosen_feats or [])):
+            _heighten_rank = max(1, (int(level) + 1) // 2)
+            _bm_spell_name = "Detect Magic (Bone Magic Innate Cantrip)"
+            _bm_entry = f"{_bm_spell_name} — Rank {_heighten_rank} (At Will, Primal/Occult innate cantrip)"
+            if isinstance(spellcasting_data, dict):
+                _cantrips = list(spellcasting_data.get("cantrips") or [])
+                if not any("bone magic" in str(x).lower() for x in _cantrips):
+                    _cantrips.append(_bm_entry)
+                spellcasting_data["cantrips"] = _cantrips
+                spellcasting_data["has_spells"] = True
+            elif spellcasting_data is not None:
+                for _attr in ("cantrips", "innate_spells", "known_spells"):
+                    if hasattr(spellcasting_data, _attr) and isinstance(getattr(spellcasting_data, _attr), list):
+                        _lst = getattr(spellcasting_data, _attr)
+                        if not any("bone magic" in str(x).lower() for x in _lst):
+                            _lst.append(_bm_entry)
+                        break
 
         focus_data = resolve_focus_spells(
             class_name=cls["name"],
@@ -4849,9 +4882,18 @@ class PF2eGenerator:
 
         # 3c. Defenses, HP, Speed & Perception (derived once from final attributes + final feats)
         has_toughness = any("toughness" in f.name.lower() for f in chosen_feats)
-        has_fleet = any("fleet" in f.name.lower() for f in chosen_feats)
+        has_fleet = any(f.name.strip().lower() == "fleet" or " fleet" in f.name.strip().lower() for f in chosen_feats)
+        _worn_armor_name = ""
+        if equipment_loadout and getattr(equipment_loadout, "armor", None):
+            _arm = equipment_loadout.armor
+            _worn_armor_name = (getattr(_arm, "name", "") or (str(_arm) if isinstance(_arm, str) else "")).lower()
+        _is_unarmored = (not _worn_armor_name) or ("explorer's clothing" in _worn_armor_name) or ("unarmored" in _worn_armor_name)
+        has_incredible_movement = _is_unarmored and (
+            (cls["name"].lower() == "monk" and level >= 3)
+            or any("incredible movement" in f.name.lower() for f in chosen_feats)
+        )
         total_hp = max(1, anc.get("hp", 8) + ((cls.get("hp_per_level", 8) + mods["con"]) * level) + (level if has_toughness else 0))
-        bonus_speed = 5 if has_fleet else 0
+        bonus_speed = (5 if has_fleet else 0) + (10 if has_incredible_movement else 0)
 
         fort_rank, ref_rank, will_rank, perception_rank = get_class_saving_throws(
             cls["name"],
@@ -6038,7 +6080,20 @@ class PF2eGenerator:
                     clean_pf2e_text(archetype_data.get("level_2_dedication", {}).get("description", "")) if archetype_data else None
                 ),
                 size=anc.get("size", current_char.get("size", "med")),
-                speed=anc.get("speed", current_char.get("speed", 25)),
+                speed=(
+                    int(anc.get("speed", current_char.get("speed", 25)))
+                    + (5 if any(f.name.strip().lower() == "fleet" or " fleet" in f.name.strip().lower() for f in chosen_feats) else 0)
+                    + (10 if (
+                        (
+                            (cls["name"].lower() == "monk" and target_level >= 3)
+                            or any("incredible movement" in f.name.lower() for f in chosen_feats)
+                        )
+                        and (
+                            not getattr(equipment_loadout, "armor", None)
+                            or "explorer's clothing" in str(getattr(getattr(equipment_loadout, "armor", None), "name", "") or "").lower()
+                        )
+                    ) else 0)
+                ),
                 mods=mods,
                 calculated_ac=calculated_ac,
                 shield_bonus=shield_bonus,
