@@ -6058,6 +6058,7 @@ class PF2eGenerator:
                 domain_name=(current_char.get("domain") or (next(iter((current_char.get("deity") or {}).get("chosen_domains") or []), None) if isinstance(current_char.get("deity"), dict) else None)),
             )
         )
+        _res_sheet.level = target_level
         if target_level < old_level:
             _res_sheet.feats = _prune_feats_for_level(list(_res_sheet.feats or []), target_level)
         return _res_sheet

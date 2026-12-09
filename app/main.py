@@ -135,7 +135,7 @@ async def epic_backstory(char_data: dict):
 @app.post("/api/levelup")
 def level_up_endpoint(payload: LevelUpPayload):
     char_data = payload.character
-    current_level = int(char_data.get("level", 1))
+    current_level = int(char_data.get("level") or char_data.get("target_level") or 1)
     target = max(1, min(20, int(payload.target_level)))
 
     if target == current_level:

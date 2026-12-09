@@ -2063,7 +2063,10 @@ function updateHeritageDropdown() {
         archBadge.style.display = 'none';
       }
 
+      data.level = currentLevel;
       document.getElementById('sheetLevel').textContent = currentLevel;
+      const lvlPicker = document.getElementById('sheetLevelSelect');
+      if (lvlPicker) lvlPicker.value = String(currentLevel);
       updateLevelUpControls(currentLevel);
 
       const ancDescEl = document.getElementById("ancestryBoxDesc");
