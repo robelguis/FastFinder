@@ -5032,6 +5032,32 @@ class PF2eGenerator:
 
         saved_strikes = copy.deepcopy(existing_weps or [])
 
+        existing_shield = None
+        if isinstance(raw_eq, dict):
+            existing_shield = raw_eq.get("shield")
+        elif raw_eq is not None:
+            existing_shield = getattr(raw_eq, "shield", None)
+
+        prev_shield_name = ""
+        if isinstance(existing_shield, dict):
+            prev_shield_name = (existing_shield.get("name") or "").strip()
+        elif isinstance(existing_shield, str):
+            prev_shield_name = existing_shield.strip()
+        elif existing_shield is not None:
+            prev_shield_name = (getattr(existing_shield, "name", "") or "").strip()
+
+        _base_sh_kind = None
+        if prev_shield_name:
+            _clean_sh = _RE_RUNE_PREFIX.sub("", prev_shield_name).strip()
+            for _tier_sfx in (
+                " (Minor)", " (Lesser)", " (Moderate)", " (Greater)", " (Major)", " (True)", " (Supreme)",
+                " (Low-Grade)", " (Standard-Grade)", " (High-Grade)",
+            ):
+                if _clean_sh.endswith(_tier_sfx):
+                    _clean_sh = _clean_sh[: -len(_tier_sfx)].strip()
+                    break
+            _base_sh_kind = _clean_sh or prev_shield_name
+
         equipment_loadout, calculated_ac, shield_bonus = resolve_equipment(
             cls["name"],
             str_mod=mods["str"],
@@ -5042,6 +5068,8 @@ class PF2eGenerator:
             subclass_name=current_sub,
             archetype_name=current_arch,
             existing_weapons=existing_weps,
+            wants_shield=True if _base_sh_kind else None,
+            shield_kind=_base_sh_kind,
         )
 
         if saved_strikes:
