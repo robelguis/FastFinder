@@ -2105,7 +2105,23 @@ function updateHeritageDropdown() {
         if (primaryDedTitle) {
           archBoxEl.style.display = "block";
           archTitleEl.textContent = primaryDedTitle;
-          archDescEl.textContent = data.archetype_description || `Grants dedication feats and training for the ${baseArch} archetype.`;
+          const descFull = data.archetype_description || `Grants dedication feats and training for the ${baseArch} archetype.`;
+          const instMatch = descFull.match(/Selected Instinct:\s*([^.\n]+(?:\([^)]*\))?)/i);
+          const instinctText = instMatch ? instMatch[1].trim() : (data.subclass || "");
+          let instBadge = archBoxEl.querySelector(".archetype-instinct-callout");
+          if (!instBadge) {
+            instBadge = document.createElement("div");
+            instBadge.className = "archetype-instinct-callout";
+            instBadge.style.cssText = "font-size: 0.76rem; font-weight: 700; color: #7c2d12; background: #ffedd5; border: 1px solid #fdba74; border-radius: 3px; padding: 0.2rem 0.4rem; margin-bottom: 0.35rem; display: none;";
+            archDescEl.parentNode.insertBefore(instBadge, archDescEl);
+          }
+          if (/barbarian/i.test(baseArch) && instinctText) {
+            instBadge.textContent = `Instinct: ${instinctText}`;
+            instBadge.style.display = "block";
+          } else {
+            instBadge.style.display = "none";
+          }
+          archDescEl.textContent = descFull;
         } else {
           archBoxEl.style.display = "none";
         }
