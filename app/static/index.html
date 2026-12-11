@@ -1739,6 +1739,11 @@ function updateHeritageDropdown() {
         return `<img class="gear-tile-svg" src="${iconUrl}" alt="${escapeHtml(cleanName)}" loading="lazy" onerror="this.style.display='none'" />`;
       }
 
+      const shieldUrl = (typeof resolveShieldIcon === 'function') ? resolveShieldIcon(cleanName) : '';
+      if (shieldUrl) {
+        return `<img class="gear-tile-svg" src="${shieldUrl}" alt="${escapeHtml(cleanName)}" loading="lazy" onerror="this.style.display='none'" />`;
+      }
+
       const low = `${cleanName} ${kind || ''}`.toLowerCase();
 
       // Alchemical bombs & vials
