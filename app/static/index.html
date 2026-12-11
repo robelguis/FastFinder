@@ -1733,15 +1733,15 @@ function updateHeritageDropdown() {
       const cleanName = String(name || '').trim();
       const nameLow = cleanName.toLowerCase();
 
+      const shieldUrl = (typeof resolveShieldIcon === 'function') ? resolveShieldIcon(cleanName) : '';
+      if (shieldUrl) {
+        return `<img class="gear-tile-svg" src="${shieldUrl}" alt="${escapeHtml(cleanName)}" loading="lazy" onerror="this.style.display='none'" />`;
+      }
+
       const matchedKey = SORTED_EQUIPMENT_IMAGE_KEYS.find((k) => nameLow.includes(k));
       if (matchedKey) {
         const iconUrl = EQUIPMENT_IMAGE_MAP[matchedKey];
         return `<img class="gear-tile-svg" src="${iconUrl}" alt="${escapeHtml(cleanName)}" loading="lazy" onerror="this.style.display='none'" />`;
-      }
-
-      const shieldUrl = (typeof resolveShieldIcon === 'function') ? resolveShieldIcon(cleanName) : '';
-      if (shieldUrl) {
-        return `<img class="gear-tile-svg" src="${shieldUrl}" alt="${escapeHtml(cleanName)}" loading="lazy" onerror="this.style.display='none'" />`;
       }
 
       const low = `${cleanName} ${kind || ''}`.toLowerCase();
