@@ -1589,205 +1589,6 @@ function updateHeritageDropdown() {
       "lyre": "/static/instruments/Lyre.jfif",
       "mandolin": "/static/instruments/Mandolin.jfif",
       "violin": "/static/instruments/Violin.jfif",
-// --- SHIELD ICON RESOLVER (AUTO-GENERATED) ---
-function normalizeShieldKey(name) {
-  return String(name || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[()]/g, ' ')
-    .replace(/'/g, '')
-    .replace(/[-_]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-const SHIELD_ICONS = {
-  "ablative shield plating greater": "/static/Armor/Shields/Ablative_Shield_Plating_Greater_Lv9.jfif",
-  "ablative shield plating lesser": "/static/Armor/Shields/Ablative_Shield_Plating_Lesser_Lv3.jfif",
-  "ablative shield plating major": "/static/Armor/Shields/Ablative_Shield_Plating_Major_Lv14.jfif",
-  "ablative shield plating moderate": "/static/Armor/Shields/Ablative_Shield_Plating_Moderate_Lv6.jfif",
-  "ablative shield plating true": "/static/Armor/Shields/Ablative_Shield_Plating_True_Lv18.jfif",
-  "adamantine buckler high grade": "/static/Armor/Shields/Adamantine_Buckler_High_Grade_Lv15.jfif",
-  "adamantine buckler standard grade": "/static/Armor/Shields/Adamantine_Buckler_Standard_Grade_Lv7.jfif",
-  "adamantine shield high grade": "/static/Armor/Shields/Adamantine_Shield_High_Grade_Lv15.jfif",
-  "adamantine shield standard grade": "/static/Armor/Shields/Adamantine_Shield_Standard_Grade_Lv7.jfif",
-  "animal shield": "/static/Armor/Shields/Animal_Shield_Lv2.jfif",
-  "arctic worm chitin shield": "/static/Armor/Shields/Arctic_Worm_Chitin_Shield_Lv6.jfif",
-  "arrow catching shield": "/static/Armor/Shields/Arrow_Catching_Shield_Lv1.jfif",
-  "bark shield": "/static/Armor/Shields/Bark_Shield_Lv1.jfif",
-  "black dragon shield": "/static/Armor/Shields/Black_Dragon_Shield_Lv13.jfif",
-  "blessed shield": "/static/Armor/Shields/Blessed_Shield_Lv13.jfif",
-  "blood shield": "/static/Armor/Shields/Blood_Shield_Lv12.jfif",
-  "bloodroot shield": "/static/Armor/Shields/Bloodroot_Shield_Lv9.jfif",
-  "bone shield": "/static/Armor/Shields/Bone_Shield_Lv1.jfif",
-  "bow shield": "/static/Armor/Shields/Bow_Shield_Lv1.jpeg",
-  "broadleaf shield": "/static/Armor/Shields/Broadleaf_Shield_Lv6.jfif",
-  "broadleaf shield greater": "/static/Armor/Shields/Broadleaf_Shield_Greater_Lv4.jfif",
-  "broadleaf shield major": "/static/Armor/Shields/Broadleaf_Shield_Major_Lv8.jfif",
-  "broadleaf shield true": "/static/Armor/Shields/Broadleaf_Shield_True_Lv16.jfif",
-  "buckler": "/static/Armor/Shields/Buckler_Lv0.jfif",
-  "burr shield": "/static/Armor/Shields/Burr_Shield_Lv5.jfif",
-  "carbon shield": "/static/Armor/Shields/Carbon_Shield_Lv5.jfif",
-  "chitinous shield": "/static/Armor/Shields/Chitinous_Shield_Lv1.jfif",
-  "clockwork shield": "/static/Armor/Shields/Clockwork_Shield_Lv3.jfif",
-  "clockwork shield greater": "/static/Armor/Shields/Clockwork_Shield_Greater_Lv7.jfif",
-  "cold iron buckler high grade": "/static/Armor/Shields/Cold_Iron_Buckler_High_Grade_Lv15.jfif",
-  "cold iron buckler low grade": "/static/Armor/Shields/Cold_Iron_Buckler_Low_Grade_Lv2.jfif",
-  "cold iron buckler standard grade": "/static/Armor/Shields/Cold_Iron_Buckler_Standard_Grade_Lv7.jfif",
-  "cold iron shield high grade": "/static/Armor/Shields/Cold_Iron_Shield_High_Grade_Lv15.jfif",
-  "cold iron shield low grade": "/static/Armor/Shields/Cold_Iron_Shield_Low_Grade_Lv2.jfif",
-  "cold iron shield standard grade": "/static/Armor/Shields/Cold_Iron_Shield_Standard_Grade_Lv7.jfif",
-  "consecrated shield": "/static/Armor/Shields/Consecrated_Shield_Lv8.jpeg",
-  "corundum shield high grade": "/static/Armor/Shields/Corundum_Shield_High_Grade_Lv15.jpeg",
-  "corundum shield standard grade": "/static/Armor/Shields/Corundum_Shield_Standard_Grade_Lv7.jpeg",
-  "dart shield": "/static/Armor/Shields/Dart_Shield_Lv0.jpeg",
-  "dawnsilver buckler high grade": "/static/Armor/Shields/DawnSilver_Buckler_High_Grade_Lv15.jpeg",
-  "dawnsilver buckler standard grade": "/static/Armor/Shields/DawnSilver_Buckler_Standard_Grade_Lv7.jpeg",
-  "dawnsilver shield high grade": "/static/Armor/Shields/DawnSilver_Shield_High_Grade_Lv15.jpeg",
-  "dawnsilver shield standard grade": "/static/Armor/Shields/DawnSilver_Shield_Standard_Grade_Lv7.jpeg",
-  "dragon shield": "/static/Armor/Shields/Dragon_Shield_Lv8.jpeg",
-  "dragonhide buckler high grade": "/static/Armor/Shields/Dragonhide_Buckler_High_Grade_Lv15.jpeg",
-  "dragonhide buckler standard grade": "/static/Armor/Shields/Dragonhide_Buckler_Standard_Grade_Lv7.jpeg",
-  "dragonhide shield high grade": "/static/Armor/Shields/Dragonhide_Shield_High_Grade_Lv15.jpeg",
-  "dragonhide shield standard grade": "/static/Armor/Shields/Dragonhide_Shield_Standard_Grade_Lv7.jpeg",
-  "duskwood buckler high grade": "/static/Armor/Shields/Duskwood_Buckler_High_Grade_Lv15.jpeg",
-  "duskwood buckler standard grade": "/static/Armor/Shields/Duskwood_Buckler_Standard_Grade_Lv7.jpeg",
-  "duskwood shield high grade": "/static/Armor/Shields/Duskwood_Shield_High_Grade_Lv15.jpeg",
-  "duskwood shield standard grade": "/static/Armor/Shields/Duskwood_Shield_Standard_Grade_Lv7.jpeg",
-  "duskwood tower shield high grade": "/static/Armor/Shields/Duskwood_Tower_Shield_High_Grade_Lv15.jpeg",
-  "duskwood tower shield standard grade": "/static/Armor/Shields/Duskwood_Tower_Shield_Standard_Grade_Lv7.jpeg",
-  "evil reflecting shield": "/static/Armor/Shields/Evil-Reflecting_Shield_Lv8.jpeg",
-  "exploding shield": "/static/Armor/Shields/Exploding_Shield_Lv5.jpeg",
-  "fan buckler": "/static/Armor/Shields/Fan_Shield_Lv1.jpeg",
-  "fan shield": "/static/Armor/Shields/Fan_Shield_Lv1.jpeg",
-  "fiendsbane shield": "/static/Armor/Shields/Fiendsbane_Shield_Lv4.jpeg",
-  "flashing shield": "/static/Armor/Shields/Flashing_Shield_Lv1.jpeg",
-  "floating shield": "/static/Armor/Shields/Floating_Shield_Lv9.jpeg",
-  "floating shield greater": "/static/Armor/Shields/Floating_Shield_Greater_Lv13.jpeg",
-  "force shield": "/static/Armor/Shields/Force_Shield_Lv0.jpeg",
-  "fortress shield": "/static/Armor/Shields/Fortress_Shield_Lv1.jpeg",
-  "gauntlet buckler": "/static/Armor/Shields/Gauntlet_Buckler_Lv0.jpeg",
-  "glamorous buckler": "/static/Armor/Shields/Glamorous_Buckler_Lv2.jpeg",
-  "glass shield": "/static/Armor/Shields/Glass_Shield_Lv1.jpeg",
-  "guardian shield": "/static/Armor/Shields/Guardian_Shield_Lv1.jpeg",
-  "highhelm war shield greater": "/static/Armor/Shields/Highhelm_War_Shield_Greater_Lv17.jpeg",
-  "highhelm war shield lesser": "/static/Armor/Shields/Highhelm_War_Shield_Lesser_Lv9.jpeg",
-  "highhelm war shield moderate": "/static/Armor/Shields/Highhelm_War_Shield_Moderate_Lv13.jpeg",
-  "husk shield": "/static/Armor/Shields/Husk_Shield_Lv7.jpeg",
-  "imposing shield": "/static/Armor/Shields/Imposing_Shield_Lv6.jpeg",
-  "indestructible shield": "/static/Armor/Shields/Indestructible_Shield_Lv18.jpeg",
-  "jawbreaker shield": "/static/Armor/Shields/Jawbreaker_Shield_Lv7.jpeg",
-  "large bark shield": "/static/Armor/Shields/Large_Bark_Shield_Lv5.jpeg",
-  "limestone shield": "/static/Armor/Shields/Limestone_Shield_Lv7.jpeg",
-  "lodestone shield": "/static/Armor/Shields/Lodestone_Shield_Lv7.jpeg",
-  "magnetic shield": "/static/Armor/Shields/Magnetic_Shield_Lv7.jpeg",
-  "meteor shield": "/static/Armor/Shields/Meteor_Shield_Lv0.jpeg",
-  "mirror shield": "/static/Armor/Shields/Mirror_Shield_Lv8.jpeg",
-  "mounted shield": "/static/Armor/Shields/Mounted_Shield_Lv2.jpeg",
-  "mushroom covered log wooden shield": "/static/Armor/Shields/Mushroom-Covered_Log_(Wooden_Shield)_Lv1.jpeg",
-  "mycoweave shield greater": "/static/Armor/Shields/Mycoweave_Shield_Greater_Lv6.jpeg",
-  "mycoweave shield lesser": "/static/Armor/Shields/Mycoweave_Shield_Lesser_Lv2.jpeg",
-  "mycoweave shield major": "/static/Armor/Shields/Mycoweave_Shield_Major_Lv10.jpeg",
-  "orichalcum buckler high grade": "/static/Armor/Shields/Orichalcum_Buckler_High_Grade_Lv17.jpeg",
-  "orichalcum shield high grade": "/static/Armor/Shields/Orichalcum_Shield_High_Grade_Lv17.jpeg",
-  "pillow shield": "/static/Armor/Shields/Pillow_Shield_Lv4.jpeg",
-  "pistol shield": "/static/Armor/Shields/Pistol_Shield_Lv1.jpeg",
-  "prismatic shield": "/static/Armor/Shields/Prismatic_Shield_Lv12.jpeg",
-  "radiant shield": "/static/Armor/Shields/Radiant_Shield_Lv8.jpeg",
-  "rampant shield": "/static/Armor/Shields/Rampant_Shield_Lv8.jpeg",
-  "reflecting shield": "/static/Armor/Shields/Reflecting_Shield_Lv8.jpeg",
-  "reforging shield": "/static/Armor/Shields/Reforging_Shield_Lv8.jpeg",
-  "resolute shield": "/static/Armor/Shields/Resolute_Shield_Lv8.jpeg",
-  "rime shield": "/static/Armor/Shields/Rime_Shield_Lv8.jpeg",
-  "riot shield": "/static/Armor/Shields/Riot_Shield_Lv2.jpeg",
-  "salvo shield": "/static/Armor/Shields/Salvo_Shield_Lv0.jpeg",
-  "sapling shield greater": "/static/Armor/Shields/Sapling_Shield_Greater_Lv12.jpeg",
-  "sapling shield lesser": "/static/Armor/Shields/Sapling_Shield_Lesser_Lv6.jpeg",
-  "sapling shield major": "/static/Armor/Shields/Sapling_Shield_Major_Lv15.jpeg",
-  "sapling shield minor": "/static/Armor/Shields/Sapling_Shield_Minor_Lv3.jpeg",
-  "sapling shield moderate": "/static/Armor/Shields/Sapling_Shield_Moderate_Lv9.jpeg",
-  "sapling shield true": "/static/Armor/Shields/Sapling_Shield_True_Lv19.jpeg",
-  "shield": "/static/Armor/Shields/Steel_Shield_Lv0.jpeg",
-  "shield bow": "/static/Armor/Shields/Bow_Shield_Lv1.jpeg",
-  "shield of endurance": "/static/Armor/Shields/Shield_of_Endurance_Lv7.jpeg",
-  "shield of mental fortitude": "/static/Armor/Shields/Shield_of_Mental_Fortitude_Lv7.jpeg",
-  "shield of silent words": "/static/Armor/Shields/Shield_of_Silent_Words_Lv5.jpeg",
-  "shield of snakes": "/static/Armor/Shields/Shield_of_Snakes_Lv5.jpeg",
-  "shield of stone": "/static/Armor/Shields/Shield_of_Stone_Lv6.jpeg",
-  "shield of the bear": "/static/Armor/Shields/Shield_of_the_Bear_Lv4.jpeg",
-  "shield of the faithful": "/static/Armor/Shields/Shield_of_the_Faithful_Lv10.jpeg",
-  "shield of the unified legion": "/static/Armor/Shields/Shield_of_the_Unified_Legion_Lv6.jpeg",
-  "shield pistol": "/static/Armor/Shields/Pistol_Shield_Lv1.jpeg",
-  "shining shield": "/static/Armor/Shields/Shining_Shield_Lv7.jpeg",
-  "siege shield": "/static/Armor/Shields/Siege_Shield_Lv3.jpeg",
-  "silver buckler high grade": "/static/Armor/Shields/Silver_Buckler_High_Grade_Lv15.jpeg",
-  "silver buckler low grade": "/static/Armor/Shields/Silver_Buckler_Low_Grade_Lv2.jpeg",
-  "silver buckler standard grade": "/static/Armor/Shields/Silver_Buckler_Standard_Grade_Lv7.jpeg",
-  "silver shield high grade": "/static/Armor/Shields/Silver_Shield_High_Grade_Lv15.jpeg",
-  "silver shield low grade": "/static/Armor/Shields/Silver_Shield_Low_Grade_Lv2.jpeg",
-  "silver shield standard grade": "/static/Armor/Shields/Silver_Shield_Standard_Grade_Lv7.jpeg",
-  "spellshock shield": "/static/Armor/Shields/Spellshock_Shield_Lv7.jpeg",
-  "spined shield": "/static/Armor/Shields/Spined_Shield_Lv7.jpeg",
-  "sprout shield": "/static/Armor/Shields/Sprout_Shield_Lv7.jpeg",
-  "staff storing shield": "/static/Armor/Shields/Staff_Storing_Shield_Lv6.jpeg",
-  "starfall shield": "/static/Armor/Shields/Starfall_Shield_Lv10.jpeg",
-  "steel buckler": "/static/Armor/Shields/Steel_Buckler_Shield_Lv1.jfif",
-  "steel buckler shield": "/static/Armor/Shields/Steel_Buckler_Shield_Lv1.jfif",
-  "steel shield": "/static/Armor/Shields/Steel_Shield_Lv0.jpeg",
-  "stifling shield": "/static/Armor/Shields/Stifling_Shield_Lv7.jpeg",
-  "stone shield": "/static/Armor/Shields/Stone_Shield_Lv8.jpeg",
-  "sturdy shield greater": "/static/Armor/Shields/Sturdy_Shield_Greater_Lv13.jpeg",
-  "sturdy shield lesser": "/static/Armor/Shields/Sturdy_Shield_Lesser_Lv7.jpeg",
-  "sturdy shield major": "/static/Armor/Shields/Sturdy_Shield_Major_Lv16.jpeg",
-  "sturdy shield minor": "/static/Armor/Shields/Sturdy_Shield_Minor_Lv4.jpeg",
-  "sturdy shield moderate": "/static/Armor/Shields/Sturdy_Shield_Moderate_Lv10.jpeg",
-  "sturdy shield supreme": "/static/Armor/Shields/Sturdy_Shield_Supreme_Lv19.jpeg",
-  "swordstealer shield": "/static/Armor/Shields/Swordstealer_Shield_Lv0.jpeg",
-  "tenacious shield": "/static/Armor/Shields/Tenacious_Shield_Lv11.jpeg",
-  "testudo shield": "/static/Armor/Shields/Testudo_Shield_Lv5.jpeg",
-  "testudo shield greater": "/static/Armor/Shields/Testudo_Shield_Greater_Lv8.jpeg",
-  "throwing shield": "/static/Armor/Shields/Throwing_Shield_Lv1.jpeg",
-  "tiger shield": "/static/Armor/Shields/Tiger_Shield_Lv4.jpeg",
-  "tower shield": "/static/Armor/Shields/Tower_Shield_Lv0.jpeg",
-  "turnabout shield": "/static/Armor/Shields/Turnabout_Shield_Lv8.jpeg",
-  "unholy shield": "/static/Armor/Shields/Unholy_Shield_Lv11.jpeg",
-  "verdant buckler": "/static/Armor/Shields/Verdant_Buckler_Lv7.jpeg",
-  "water shield": "/static/Armor/Shields/Water_Shield_Lv6.jpeg",
-  "wooden buckler": "/static/Armor/Shields/Wooden_Buckler_Shield_Lv1.jfif",
-  "wooden buckler shield": "/static/Armor/Shields/Wooden_Buckler_Shield_Lv1.jfif",
-  "wooden shield": "/static/Armor/Shields/Wooden_Shield_Lv0.jpeg",
-  "wooden tower shield": "/static/Armor/Shields/Wooden_Tower_Shield_Lv1.jfif",
-  "worldscale shield": "/static/Armor/Shields/Worldscale_Shield_Lv18.jpeg",
-  "wovenwood shield greater": "/static/Armor/Shields/Wovenwood_Shield_Greater_Lv12.jpeg",
-  "wovenwood shield lesser": "/static/Armor/Shields/Wovenwood_Shield_Lesser_Lv7.jpeg",
-  "wovenwood shield major": "/static/Armor/Shields/Wovenwood_Shield_Major_Lv15.jpeg",
-  "wovenwood shield minor": "/static/Armor/Shields/Wovenwood_Shield_Minor_Lv4.jpeg",
-  "wovenwood shield moderate": "/static/Armor/Shields/Wovenwood_Shield_Moderate_Lv8.jpeg",
-  "wovenwood shield true": "/static/Armor/Shields/Wovenwood_Shield_True_Lv19.jpeg"
-};
-
-function resolveShieldIcon(rawName) {
-  if (!rawName) return '';
-  const strName = typeof rawName === 'string'
-    ? rawName
-    : (rawName.name || rawName.label || '');
-  const key = normalizeShieldKey(strName);
-  if (SHIELD_ICONS[key]) return SHIELD_ICONS[key];
-
-  const m = key.match(
-    /^(minor|lesser|moderate|greater|major|true|supreme|low grade|standard grade|high grade)\s+(.+)$/
-  );
-  if (m && SHIELD_ICONS[`${m[2]} ${m[1]}`]) {
-    return SHIELD_ICONS[`${m[2]} ${m[1]}`];
-  }
-
-  const stripped = key.replace(
-    /^(?:\+\d+\s+|(?:minor|lesser|moderate|greater|major|true|supreme)\s+)+/,
-    ''
-  );
-  return SHIELD_ICONS[stripped] || '';
-}
-// --- END SHIELD ICON RESOLVER ---
 
       "steel buckler": "/static/Armor/Steel_Buckler_Shield.jfif",
       "buckler": "/static/Armor/Buckler.jfif",
@@ -4339,6 +4140,207 @@ function resolveShieldIcon(rawName) {
         </div>
       `;
     }
+
+// --- SHIELD ICON RESOLVER (AUTO-GENERATED) ---
+function normalizeShieldKey(name) {
+  return String(name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[()]/g, ' ')
+    .replace(/'/g, '')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const SHIELD_ICONS = {
+  "ablative shield plating greater": "/static/Armor/Shields/Ablative_Shield_Plating_Greater_Lv9.jfif",
+  "ablative shield plating lesser": "/static/Armor/Shields/Ablative_Shield_Plating_Lesser_Lv3.jfif",
+  "ablative shield plating major": "/static/Armor/Shields/Ablative_Shield_Plating_Major_Lv14.jfif",
+  "ablative shield plating moderate": "/static/Armor/Shields/Ablative_Shield_Plating_Moderate_Lv6.jfif",
+  "ablative shield plating true": "/static/Armor/Shields/Ablative_Shield_Plating_True_Lv18.jfif",
+  "adamantine buckler high grade": "/static/Armor/Shields/Adamantine_Buckler_High_Grade_Lv15.jfif",
+  "adamantine buckler standard grade": "/static/Armor/Shields/Adamantine_Buckler_Standard_Grade_Lv7.jfif",
+  "adamantine shield high grade": "/static/Armor/Shields/Adamantine_Shield_High_Grade_Lv15.jfif",
+  "adamantine shield standard grade": "/static/Armor/Shields/Adamantine_Shield_Standard_Grade_Lv7.jfif",
+  "animal shield": "/static/Armor/Shields/Animal_Shield_Lv2.jfif",
+  "arctic worm chitin shield": "/static/Armor/Shields/Arctic_Worm_Chitin_Shield_Lv6.jfif",
+  "arrow catching shield": "/static/Armor/Shields/Arrow_Catching_Shield_Lv1.jfif",
+  "bark shield": "/static/Armor/Shields/Bark_Shield_Lv1.jfif",
+  "black dragon shield": "/static/Armor/Shields/Black_Dragon_Shield_Lv13.jfif",
+  "blessed shield": "/static/Armor/Shields/Blessed_Shield_Lv13.jfif",
+  "blood shield": "/static/Armor/Shields/Blood_Shield_Lv12.jfif",
+  "bloodroot shield": "/static/Armor/Shields/Bloodroot_Shield_Lv9.jfif",
+  "bone shield": "/static/Armor/Shields/Bone_Shield_Lv1.jfif",
+  "bow shield": "/static/Armor/Shields/Bow_Shield_Lv1.jpeg",
+  "broadleaf shield": "/static/Armor/Shields/Broadleaf_Shield_Lv6.jfif",
+  "broadleaf shield greater": "/static/Armor/Shields/Broadleaf_Shield_Greater_Lv4.jfif",
+  "broadleaf shield major": "/static/Armor/Shields/Broadleaf_Shield_Major_Lv8.jfif",
+  "broadleaf shield true": "/static/Armor/Shields/Broadleaf_Shield_True_Lv16.jfif",
+  "buckler": "/static/Armor/Shields/Buckler_Lv0.jfif",
+  "burr shield": "/static/Armor/Shields/Burr_Shield_Lv5.jfif",
+  "carbon shield": "/static/Armor/Shields/Carbon_Shield_Lv5.jfif",
+  "chitinous shield": "/static/Armor/Shields/Chitinous_Shield_Lv1.jfif",
+  "clockwork shield": "/static/Armor/Shields/Clockwork_Shield_Lv3.jfif",
+  "clockwork shield greater": "/static/Armor/Shields/Clockwork_Shield_Greater_Lv7.jfif",
+  "cold iron buckler high grade": "/static/Armor/Shields/Cold_Iron_Buckler_High_Grade_Lv15.jfif",
+  "cold iron buckler low grade": "/static/Armor/Shields/Cold_Iron_Buckler_Low_Grade_Lv2.jfif",
+  "cold iron buckler standard grade": "/static/Armor/Shields/Cold_Iron_Buckler_Standard_Grade_Lv7.jfif",
+  "cold iron shield high grade": "/static/Armor/Shields/Cold_Iron_Shield_High_Grade_Lv15.jfif",
+  "cold iron shield low grade": "/static/Armor/Shields/Cold_Iron_Shield_Low_Grade_Lv2.jfif",
+  "cold iron shield standard grade": "/static/Armor/Shields/Cold_Iron_Shield_Standard_Grade_Lv7.jfif",
+  "consecrated shield": "/static/Armor/Shields/Consecrated_Shield_Lv8.jpeg",
+  "corundum shield high grade": "/static/Armor/Shields/Corundum_Shield_High_Grade_Lv15.jpeg",
+  "corundum shield standard grade": "/static/Armor/Shields/Corundum_Shield_Standard_Grade_Lv7.jpeg",
+  "dart shield": "/static/Armor/Shields/Dart_Shield_Lv0.jpeg",
+  "dawnsilver buckler high grade": "/static/Armor/Shields/DawnSilver_Buckler_High_Grade_Lv15.jpeg",
+  "dawnsilver buckler standard grade": "/static/Armor/Shields/DawnSilver_Buckler_Standard_Grade_Lv7.jpeg",
+  "dawnsilver shield high grade": "/static/Armor/Shields/DawnSilver_Shield_High_Grade_Lv15.jpeg",
+  "dawnsilver shield standard grade": "/static/Armor/Shields/DawnSilver_Shield_Standard_Grade_Lv7.jpeg",
+  "dragon shield": "/static/Armor/Shields/Dragon_Shield_Lv8.jpeg",
+  "dragonhide buckler high grade": "/static/Armor/Shields/Dragonhide_Buckler_High_Grade_Lv15.jpeg",
+  "dragonhide buckler standard grade": "/static/Armor/Shields/Dragonhide_Buckler_Standard_Grade_Lv7.jpeg",
+  "dragonhide shield high grade": "/static/Armor/Shields/Dragonhide_Shield_High_Grade_Lv15.jpeg",
+  "dragonhide shield standard grade": "/static/Armor/Shields/Dragonhide_Shield_Standard_Grade_Lv7.jpeg",
+  "duskwood buckler high grade": "/static/Armor/Shields/Duskwood_Buckler_High_Grade_Lv15.jpeg",
+  "duskwood buckler standard grade": "/static/Armor/Shields/Duskwood_Buckler_Standard_Grade_Lv7.jpeg",
+  "duskwood shield high grade": "/static/Armor/Shields/Duskwood_Shield_High_Grade_Lv15.jpeg",
+  "duskwood shield standard grade": "/static/Armor/Shields/Duskwood_Shield_Standard_Grade_Lv7.jpeg",
+  "duskwood tower shield high grade": "/static/Armor/Shields/Duskwood_Tower_Shield_High_Grade_Lv15.jpeg",
+  "duskwood tower shield standard grade": "/static/Armor/Shields/Duskwood_Tower_Shield_Standard_Grade_Lv7.jpeg",
+  "evil reflecting shield": "/static/Armor/Shields/Evil-Reflecting_Shield_Lv8.jpeg",
+  "exploding shield": "/static/Armor/Shields/Exploding_Shield_Lv5.jpeg",
+  "fan buckler": "/static/Armor/Shields/Fan_Shield_Lv1.jpeg",
+  "fan shield": "/static/Armor/Shields/Fan_Shield_Lv1.jpeg",
+  "fiendsbane shield": "/static/Armor/Shields/Fiendsbane_Shield_Lv4.jpeg",
+  "flashing shield": "/static/Armor/Shields/Flashing_Shield_Lv1.jpeg",
+  "floating shield": "/static/Armor/Shields/Floating_Shield_Lv9.jpeg",
+  "floating shield greater": "/static/Armor/Shields/Floating_Shield_Greater_Lv13.jpeg",
+  "force shield": "/static/Armor/Shields/Force_Shield_Lv0.jpeg",
+  "fortress shield": "/static/Armor/Shields/Fortress_Shield_Lv1.jpeg",
+  "gauntlet buckler": "/static/Armor/Shields/Gauntlet_Buckler_Lv0.jpeg",
+  "glamorous buckler": "/static/Armor/Shields/Glamorous_Buckler_Lv2.jpeg",
+  "glass shield": "/static/Armor/Shields/Glass_Shield_Lv1.jpeg",
+  "guardian shield": "/static/Armor/Shields/Guardian_Shield_Lv1.jpeg",
+  "highhelm war shield greater": "/static/Armor/Shields/Highhelm_War_Shield_Greater_Lv17.jpeg",
+  "highhelm war shield lesser": "/static/Armor/Shields/Highhelm_War_Shield_Lesser_Lv9.jpeg",
+  "highhelm war shield moderate": "/static/Armor/Shields/Highhelm_War_Shield_Moderate_Lv13.jpeg",
+  "husk shield": "/static/Armor/Shields/Husk_Shield_Lv7.jpeg",
+  "imposing shield": "/static/Armor/Shields/Imposing_Shield_Lv6.jpeg",
+  "indestructible shield": "/static/Armor/Shields/Indestructible_Shield_Lv18.jpeg",
+  "jawbreaker shield": "/static/Armor/Shields/Jawbreaker_Shield_Lv7.jpeg",
+  "large bark shield": "/static/Armor/Shields/Large_Bark_Shield_Lv5.jpeg",
+  "limestone shield": "/static/Armor/Shields/Limestone_Shield_Lv7.jpeg",
+  "lodestone shield": "/static/Armor/Shields/Lodestone_Shield_Lv7.jpeg",
+  "magnetic shield": "/static/Armor/Shields/Magnetic_Shield_Lv7.jpeg",
+  "meteor shield": "/static/Armor/Shields/Meteor_Shield_Lv0.jpeg",
+  "mirror shield": "/static/Armor/Shields/Mirror_Shield_Lv8.jpeg",
+  "mounted shield": "/static/Armor/Shields/Mounted_Shield_Lv2.jpeg",
+  "mushroom covered log wooden shield": "/static/Armor/Shields/Mushroom-Covered_Log_(Wooden_Shield)_Lv1.jpeg",
+  "mycoweave shield greater": "/static/Armor/Shields/Mycoweave_Shield_Greater_Lv6.jpeg",
+  "mycoweave shield lesser": "/static/Armor/Shields/Mycoweave_Shield_Lesser_Lv2.jpeg",
+  "mycoweave shield major": "/static/Armor/Shields/Mycoweave_Shield_Major_Lv10.jpeg",
+  "orichalcum buckler high grade": "/static/Armor/Shields/Orichalcum_Buckler_High_Grade_Lv17.jpeg",
+  "orichalcum shield high grade": "/static/Armor/Shields/Orichalcum_Shield_High_Grade_Lv17.jpeg",
+  "pillow shield": "/static/Armor/Shields/Pillow_Shield_Lv4.jpeg",
+  "pistol shield": "/static/Armor/Shields/Pistol_Shield_Lv1.jpeg",
+  "prismatic shield": "/static/Armor/Shields/Prismatic_Shield_Lv12.jpeg",
+  "radiant shield": "/static/Armor/Shields/Radiant_Shield_Lv8.jpeg",
+  "rampant shield": "/static/Armor/Shields/Rampant_Shield_Lv8.jpeg",
+  "reflecting shield": "/static/Armor/Shields/Reflecting_Shield_Lv8.jpeg",
+  "reforging shield": "/static/Armor/Shields/Reforging_Shield_Lv8.jpeg",
+  "resolute shield": "/static/Armor/Shields/Resolute_Shield_Lv8.jpeg",
+  "rime shield": "/static/Armor/Shields/Rime_Shield_Lv8.jpeg",
+  "riot shield": "/static/Armor/Shields/Riot_Shield_Lv2.jpeg",
+  "salvo shield": "/static/Armor/Shields/Salvo_Shield_Lv0.jpeg",
+  "sapling shield greater": "/static/Armor/Shields/Sapling_Shield_Greater_Lv12.jpeg",
+  "sapling shield lesser": "/static/Armor/Shields/Sapling_Shield_Lesser_Lv6.jpeg",
+  "sapling shield major": "/static/Armor/Shields/Sapling_Shield_Major_Lv15.jpeg",
+  "sapling shield minor": "/static/Armor/Shields/Sapling_Shield_Minor_Lv3.jpeg",
+  "sapling shield moderate": "/static/Armor/Shields/Sapling_Shield_Moderate_Lv9.jpeg",
+  "sapling shield true": "/static/Armor/Shields/Sapling_Shield_True_Lv19.jpeg",
+  "shield": "/static/Armor/Shields/Steel_Shield_Lv0.jpeg",
+  "shield bow": "/static/Armor/Shields/Bow_Shield_Lv1.jpeg",
+  "shield of endurance": "/static/Armor/Shields/Shield_of_Endurance_Lv7.jpeg",
+  "shield of mental fortitude": "/static/Armor/Shields/Shield_of_Mental_Fortitude_Lv7.jpeg",
+  "shield of silent words": "/static/Armor/Shields/Shield_of_Silent_Words_Lv5.jpeg",
+  "shield of snakes": "/static/Armor/Shields/Shield_of_Snakes_Lv5.jpeg",
+  "shield of stone": "/static/Armor/Shields/Shield_of_Stone_Lv6.jpeg",
+  "shield of the bear": "/static/Armor/Shields/Shield_of_the_Bear_Lv4.jpeg",
+  "shield of the faithful": "/static/Armor/Shields/Shield_of_the_Faithful_Lv10.jpeg",
+  "shield of the unified legion": "/static/Armor/Shields/Shield_of_the_Unified_Legion_Lv6.jpeg",
+  "shield pistol": "/static/Armor/Shields/Pistol_Shield_Lv1.jpeg",
+  "shining shield": "/static/Armor/Shields/Shining_Shield_Lv7.jpeg",
+  "siege shield": "/static/Armor/Shields/Siege_Shield_Lv3.jpeg",
+  "silver buckler high grade": "/static/Armor/Shields/Silver_Buckler_High_Grade_Lv15.jpeg",
+  "silver buckler low grade": "/static/Armor/Shields/Silver_Buckler_Low_Grade_Lv2.jpeg",
+  "silver buckler standard grade": "/static/Armor/Shields/Silver_Buckler_Standard_Grade_Lv7.jpeg",
+  "silver shield high grade": "/static/Armor/Shields/Silver_Shield_High_Grade_Lv15.jpeg",
+  "silver shield low grade": "/static/Armor/Shields/Silver_Shield_Low_Grade_Lv2.jpeg",
+  "silver shield standard grade": "/static/Armor/Shields/Silver_Shield_Standard_Grade_Lv7.jpeg",
+  "spellshock shield": "/static/Armor/Shields/Spellshock_Shield_Lv7.jpeg",
+  "spined shield": "/static/Armor/Shields/Spined_Shield_Lv7.jpeg",
+  "sprout shield": "/static/Armor/Shields/Sprout_Shield_Lv7.jpeg",
+  "staff storing shield": "/static/Armor/Shields/Staff_Storing_Shield_Lv6.jpeg",
+  "starfall shield": "/static/Armor/Shields/Starfall_Shield_Lv10.jpeg",
+  "steel buckler": "/static/Armor/Shields/Steel_Buckler_Shield_Lv1.jfif",
+  "steel buckler shield": "/static/Armor/Shields/Steel_Buckler_Shield_Lv1.jfif",
+  "steel shield": "/static/Armor/Shields/Steel_Shield_Lv0.jpeg",
+  "stifling shield": "/static/Armor/Shields/Stifling_Shield_Lv7.jpeg",
+  "stone shield": "/static/Armor/Shields/Stone_Shield_Lv8.jpeg",
+  "sturdy shield greater": "/static/Armor/Shields/Sturdy_Shield_Greater_Lv13.jpeg",
+  "sturdy shield lesser": "/static/Armor/Shields/Sturdy_Shield_Lesser_Lv7.jpeg",
+  "sturdy shield major": "/static/Armor/Shields/Sturdy_Shield_Major_Lv16.jpeg",
+  "sturdy shield minor": "/static/Armor/Shields/Sturdy_Shield_Minor_Lv4.jpeg",
+  "sturdy shield moderate": "/static/Armor/Shields/Sturdy_Shield_Moderate_Lv10.jpeg",
+  "sturdy shield supreme": "/static/Armor/Shields/Sturdy_Shield_Supreme_Lv19.jpeg",
+  "swordstealer shield": "/static/Armor/Shields/Swordstealer_Shield_Lv0.jpeg",
+  "tenacious shield": "/static/Armor/Shields/Tenacious_Shield_Lv11.jpeg",
+  "testudo shield": "/static/Armor/Shields/Testudo_Shield_Lv5.jpeg",
+  "testudo shield greater": "/static/Armor/Shields/Testudo_Shield_Greater_Lv8.jpeg",
+  "throwing shield": "/static/Armor/Shields/Throwing_Shield_Lv1.jpeg",
+  "tiger shield": "/static/Armor/Shields/Tiger_Shield_Lv4.jpeg",
+  "tower shield": "/static/Armor/Shields/Tower_Shield_Lv0.jpeg",
+  "turnabout shield": "/static/Armor/Shields/Turnabout_Shield_Lv8.jpeg",
+  "unholy shield": "/static/Armor/Shields/Unholy_Shield_Lv11.jpeg",
+  "verdant buckler": "/static/Armor/Shields/Verdant_Buckler_Lv7.jpeg",
+  "water shield": "/static/Armor/Shields/Water_Shield_Lv6.jpeg",
+  "wooden buckler": "/static/Armor/Shields/Wooden_Buckler_Shield_Lv1.jfif",
+  "wooden buckler shield": "/static/Armor/Shields/Wooden_Buckler_Shield_Lv1.jfif",
+  "wooden shield": "/static/Armor/Shields/Wooden_Shield_Lv0.jpeg",
+  "wooden tower shield": "/static/Armor/Shields/Wooden_Tower_Shield_Lv1.jfif",
+  "worldscale shield": "/static/Armor/Shields/Worldscale_Shield_Lv18.jpeg",
+  "wovenwood shield greater": "/static/Armor/Shields/Wovenwood_Shield_Greater_Lv12.jpeg",
+  "wovenwood shield lesser": "/static/Armor/Shields/Wovenwood_Shield_Lesser_Lv7.jpeg",
+  "wovenwood shield major": "/static/Armor/Shields/Wovenwood_Shield_Major_Lv15.jpeg",
+  "wovenwood shield minor": "/static/Armor/Shields/Wovenwood_Shield_Minor_Lv4.jpeg",
+  "wovenwood shield moderate": "/static/Armor/Shields/Wovenwood_Shield_Moderate_Lv8.jpeg",
+  "wovenwood shield true": "/static/Armor/Shields/Wovenwood_Shield_True_Lv19.jpeg"
+};
+
+function resolveShieldIcon(rawName) {
+  if (!rawName) return '';
+  const strName = typeof rawName === 'string'
+    ? rawName
+    : (rawName.name || rawName.label || '');
+  const key = normalizeShieldKey(strName);
+  if (SHIELD_ICONS[key]) return SHIELD_ICONS[key];
+
+  const m = key.match(
+    /^(minor|lesser|moderate|greater|major|true|supreme|low grade|standard grade|high grade)\s+(.+)$/
+  );
+  if (m && SHIELD_ICONS[`${m[2]} ${m[1]}`]) {
+    return SHIELD_ICONS[`${m[2]} ${m[1]}`];
+  }
+
+  const stripped = key.replace(
+    /^(?:\+\d+\s+|(?:minor|lesser|moderate|greater|major|true|supreme)\s+)+/,
+    ''
+  );
+  return SHIELD_ICONS[stripped] || '';
+}
+// --- END SHIELD ICON RESOLVER ---
+
 </script>
 </body>
 </html>
