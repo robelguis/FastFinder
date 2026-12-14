@@ -804,6 +804,50 @@ USER CONCEPT: "{concept_text}"
                 spec.requested_armor = aname
                 break
 
+        if not spec.requested_armor:
+            _lead_trim = {
+                "a", "an", "the", "my", "your", "his", "her", "their", "our",
+                "with", "and", "or", "but", "wearing", "wear", "wore", "in",
+                "using", "use", "equipped", "equip", "carrying", "carry",
+                "familiar", "pet", "companion", "mount", "steed", "eidolon",
+                "wizard", "sorcerer", "witch", "druid", "bard", "magus", "summoner",
+                "alchemist", "fighter", "rogue", "ranger", "cleric", "champion",
+                "monk", "barbarian", "halfling", "human", "elf", "dwarf", "gnome",
+                "goblin", "orc", "leshy", "am", "im", "i",
+            }
+            _stop_words = {
+                "and", "or", "with", "who", "that", "which", "where", "when",
+                "familiar", "pet", "companion", "mount", "steed", "eidolon",
+            }
+            _head_nouns = (
+                r"(?:armorskin\s+robes?|robes?|vestments?|garb|mantles?|cloaks?|"
+                r"armor|armour|plate|mail|brigandine|tunics?)"
+            )
+            m_gear = re.search(
+                rf"\b((?:[a-z0-9'-]+\s+){{0,4}}{_head_nouns}(?:\s+of\s+[a-z0-9'-]+(?:\s+[a-z0-9'-]+)?)?)\b",
+                text_lower,
+            )
+            if m_gear:
+                phrase = m_gear.group(1)
+                of_m = re.search(r"\s+of\s+(.+)$", phrase)
+                prefix = phrase[: of_m.start()] if of_m else phrase
+                suffix = of_m.group(0) if of_m else ""
+                p_tokens = prefix.split()
+                while p_tokens and re.sub(r"[^a-z]", "", p_tokens[0]) in _lead_trim:
+                    p_tokens.pop(0)
+                if suffix:
+                    s_tokens = suffix.split()
+                    trimmed_s = []
+                    for tok in s_tokens:
+                        clean_tok = re.sub(r"[^a-z]", "", tok)
+                        if clean_tok in _stop_words:
+                            break
+                        trimmed_s.append(tok)
+                    suffix = " ".join(trimmed_s)
+                cleaned = (" ".join(p_tokens) + suffix).strip()
+                if cleaned:
+                    spec.requested_armor = cleaned
+
         if spec.wants_companion:
             for spat, sp_label in _COMPANION_SPECIES_HINTS:
                 if re.search(spat, text_lower):

@@ -113,6 +113,31 @@ KNOWN_SPECIES_WORDS = [
 ]
 
 
+_FAMILIAR_STOP_WORDS = {
+    "a", "an", "the", "my", "your", "his", "her", "their", "our", "this", "that",
+    "with", "and", "or", "of", "for", "in", "on", "to", "from", "as", "into",
+    "familiar", "familiars", "pet", "pets", "companion", "companions", "mount",
+    "steed", "eidolon", "minion", "creature", "beast", "animal", "spirit",
+    "elemental", "undead", "construct", "plant", "tiny", "small", "medium", "large",
+    "fire", "flame", "water", "earth", "air", "frost", "ice", "shadow", "dark",
+    "wizard", "sorcerer", "witch", "druid", "bard", "magus", "summoner", "alchemist",
+    "fighter", "rogue", "ranger", "cleric", "champion", "monk", "barbarian",
+    "halfling", "human", "elf", "dwarf", "gnome", "goblin", "orc", "leshy",
+    "level", "dedication", "archetype", "master", "named", "called",
+}
+
+def _clean_species_token(tok: Optional[str]) -> Optional[str]:
+    if not tok:
+        return None
+    t = re.sub(r"[^a-z-]", "", tok.lower()).strip("-")
+    if len(t) < 2 or t in _FAMILIAR_STOP_WORDS:
+        return None
+    if t.endswith("s") and len(t) > 3 and not t.endswith(("ss", "us", "is")):
+        t = t[:-1]
+    if t in _FAMILIAR_STOP_WORDS:
+        return None
+    return t.title()
+
 def _extract_species_from_text(desc: Optional[str]) -> Optional[str]:
     if not desc or not isinstance(desc, str):
         return None
@@ -120,6 +145,17 @@ def _extract_species_from_text(desc: Optional[str]) -> Optional[str]:
     for word in KNOWN_SPECIES_WORDS:
         if re.search(rf"\b{re.escape(word)}\b", low):
             return word.title()
+
+    # General intent patterns around familiar/pet/companion without requiring a hardcoded species list
+    patterns = [
+        r"\b(?:familiar|pet|companion|mount|steed)\s+(?:named\s+[a-z]+\s+)?(?:a|an|the|my|your)?\s*([a-z][a-z-]{1,24})\b",
+        r"\b([a-z][a-z-]{1,24})\s+(?:familiar|pet|companion|mount|steed)\b",
+    ]
+    for pat in patterns:
+        for m in re.finditer(pat, low):
+            cand = _clean_species_token(m.group(1))
+            if cand:
+                return cand
     return None
 
 
