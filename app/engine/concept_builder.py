@@ -1,3 +1,4 @@
+from pathlib import Path
 import os
 import re
 from app.engine.heritages import VERSATILE_HERITAGES
@@ -60,7 +61,10 @@ def detect_druid_order(text_lower: str) -> Optional[str]:
     return None
 
 
+_ASSET_ITEM_LEVELS: Dict[str, int] = {'accolade robe': 10, 'accolade-robe': 10, 'accompaniment cloak': 11, 'aeon armor': 2, 'aeon-armor': 2, 'aerial cloak': 3, 'angelic opera cloak': 19, 'anima robe': 15, 'armored cloak': 1, 'armorskin robes of air': 9, 'armorskin robes of fire': 9, 'armorskin robes of water': 9, 'aurochs hide armor': 10, 'bastion plate': 2, "berserker's cloak": 12, 'bismuth armor': 13, 'black hole armor': 16, 'bloodline robe': 12, 'breastplate (shoddy)': 1, 'shoddy breastplate': 1, 'breastplate of the mountain': 20, 'broken-armor': 1, 'broken armor': 1, 'buckle armor': 3, 'buckle-armor': 3, "bulky robes (functions as explorer's clothing)": 1, 'bulky robes': 1, 'ceramic plate': 1, 'chain mail (broken)': 1, 'broken chain mail': 1, "chain mail with nin's (dark vampire god) sigil": 12, "chain mail with nin's sigil": 12, 'chain mail with palace insignia': 4}
 @dataclass
+
+
 class LevelRequirement:
     reason: str
     min_level: int
@@ -230,6 +234,55 @@ class ConceptToSheetBuilder:
             key = fname.lower()
             if key not in self.feat_level_map or flvl < self.feat_level_map[key][1]:
                 self.feat_level_map[key] = (fname, max(1, flvl))
+
+        # Index all item/weapon/armor/shield/rune levels across generator & data/*.json
+        self.item_level_map: Dict[str, Tuple[str, int]] = {}
+        raw_eq: List[Any] = []
+        for attr_name in ("equipment", "items", "weapons", "armor", "armors", "shields", "runes", "consumables", "gear"):
+            val = getattr(self.generator, attr_name, None)
+            if isinstance(val, dict):
+                for sub in val.values():
+                    if isinstance(sub, list):
+                        raw_eq.extend(sub)
+                    elif isinstance(sub, dict):
+                        raw_eq.append(sub)
+            elif isinstance(val, list):
+                raw_eq.extend(val)
+
+        data_dir = Path(__file__).resolve().parents[2] / "data"
+        for json_name in ("equipment.json", "weapons.json", "armor.json", "shields.json", "runes.json", "items.json"):
+            jpath = data_dir / json_name
+            if jpath.exists():
+                try:
+                    import json as _json
+                    loaded = _json.loads(jpath.read_text(encoding="utf-8"))
+                    if isinstance(loaded, dict):
+                        for sub in loaded.values():
+                            if isinstance(sub, list):
+                                raw_eq.extend(sub)
+                            elif isinstance(sub, dict):
+                                raw_eq.append(sub)
+                    elif isinstance(loaded, list):
+                        raw_eq.extend(loaded)
+                except Exception:
+                    pass
+
+        for eq_item in raw_eq:
+            if not isinstance(eq_item, dict):
+                continue
+            iname = (eq_item.get("name") or "").strip()
+            if not iname:
+                continue
+            ilvl = eq_item.get("level")
+            if ilvl is None:
+                ilvl = eq_item.get("min_level", 1)
+            try:
+                ilvl_int = max(1, min(20, int(ilvl)))
+            except (TypeError, ValueError):
+                ilvl_int = 1
+            key = iname.lower()
+            if key not in self.item_level_map or ilvl_int < self.item_level_map[key][1]:
+                self.item_level_map[key] = (iname, ilvl_int)
 
         # Index spell names -> rank
         self.spell_rank_map: Dict[str, Tuple[str, int]] = {}
@@ -953,7 +1006,12 @@ USER CONCEPT: "{concept_text}"
                 "guardian shield": 5,
                 "steel shield (supreme)": 19,
             }
-            sh_lvl = _shield_min_levels.get(spec.shield_kind.strip().lower(), 1)
+            _sh_key = spec.shield_kind.strip().lower()
+            sh_lvl = _shield_min_levels.get(_sh_key, 1)
+            if _sh_key in self.item_level_map:
+                sh_lvl = max(sh_lvl, self.item_level_map[_sh_key][1])
+            if _sh_key in _ASSET_ITEM_LEVELS:
+                sh_lvl = max(sh_lvl, _ASSET_ITEM_LEVELS[_sh_key])
             if sh_lvl > 1:
                 reqs.append(LevelRequirement(f'Shield "{spec.shield_kind}"', sh_lvl))
 
@@ -1006,6 +1064,86 @@ USER CONCEPT: "{concept_text}"
                 canonical_s, srank = hit
                 min_lvl = 1 if srank == 0 else max(1, (srank * 2) - 1)
                 reqs.append(LevelRequirement(f"Spell '{canonical_s}' (Rank {srank})", min_lvl))
+
+        # Equipment, armor, weapon, and item level floors
+        _eq_candidates: List[Tuple[str, str]] = []
+        if getattr(spec, "requested_armor", None):
+            _arm_raw = str(spec.requested_armor).strip()
+            _arm_clean = re.sub(
+                r"^(?:.*?\b(?:dedication|archetype|feat|with|and)\b\s+)+",
+                "",
+                _arm_raw,
+                flags=re.I,
+            ).strip()
+            for _noun_pat in (
+                r"\b((?:armorskin\s+)?robes?\s+of\s+[\w\s'-]+)$",
+                r"\b((?:armorskin\s+)?robes?)$",
+                r"\b([\w'-]+\s+(?:armor|mail|plate|breastplate|leathers?|robes?))$",
+            ):
+                _nm = re.search(_noun_pat, _arm_clean, flags=re.I)
+                if _nm:
+                    _arm_clean = _nm.group(1).strip()
+                    break
+            spec.requested_armor = _arm_clean or _arm_raw
+            _eq_candidates.append(("Armor", spec.requested_armor))
+        for _w in (getattr(spec, "requested_weapons", None) or []):
+            _eq_candidates.append(("Weapon", str(_w)))
+        for _it in (getattr(spec, "requested_items", None) or []):
+            _eq_candidates.append(("Item", str(_it)))
+        for _kind, _raw_name in _eq_candidates:
+            _clean = re.sub(r"\s*\((?:level|lv)\.?\s*\d+\)\s*$", "", _raw_name.strip(), flags=re.I).strip()
+            _lvl_match = re.search(r"\b(?:level|lv)\.?\s*(\d{1,2})\b", _raw_name, flags=re.I)
+            _resolved_lvl = int(_lvl_match.group(1)) if _lvl_match else None
+            _hit = self.item_level_map.get(_clean.lower())
+            if not _hit and _clean.lower() in _ASSET_ITEM_LEVELS:
+                _hit = (_clean, _ASSET_ITEM_LEVELS[_clean.lower()])
+            if _hit:
+                _cname, _ilvl = _hit
+                _resolved_lvl = max(_resolved_lvl or 1, _ilvl)
+                if _resolved_lvl > 1:
+                    reqs.append(LevelRequirement(f"{_kind} '{_cname}' (Level {_resolved_lvl})", _resolved_lvl))
+            elif _resolved_lvl and _resolved_lvl > 1:
+                reqs.append(LevelRequirement(f"{_kind} '{_clean}' (Level {_resolved_lvl})", _resolved_lvl))
+
+        # Check weapon/armor fundamental rune prefixes and free-text catalog matches
+        _w_rune_floors = [
+            (r"\+3\b", 16, "+3 Weapon Potency rune"),
+            (r"\+2\b", 10, "+2 Weapon Potency rune"),
+            (r"\+1\b", 2, "+1 Weapon Potency rune"),
+            (r"\bmajor striking\b", 19, "Major Striking rune"),
+            (r"\bgreater striking\b", 12, "Greater Striking rune"),
+            (r"\bstriking\b", 4, "Striking rune"),
+        ]
+        for _w in (getattr(spec, "requested_weapons", None) or []):
+            _wl = str(_w).lower()
+            for _pat, _rlvl, _rlabel in _w_rune_floors:
+                if re.search(_pat, _wl):
+                    reqs.append(LevelRequirement(f"{_rlabel} on '{_w}'", _rlvl))
+
+        _a_rune_floors = [
+            (r"\+3\b", 18, "+3 Armor Potency rune"),
+            (r"\+2\b", 11, "+2 Armor Potency rune"),
+            (r"\+1\b", 5, "+1 Armor Potency rune"),
+            (r"\bmajor resilient\b", 20, "Major Resilient rune"),
+            (r"\bgreater resilient\b", 14, "Greater Resilient rune"),
+            (r"\bresilient\b", 8, "Resilient rune"),
+        ]
+        if getattr(spec, "requested_armor", None):
+            _al = str(spec.requested_armor).lower()
+            for _pat, _rlvl, _rlabel in _a_rune_floors:
+                if re.search(_pat, _al):
+                    reqs.append(LevelRequirement(f"{_rlabel} on '{spec.requested_armor}'", _rlvl))
+
+        # Scan raw concept text for any multi-word catalog item/asset with level > 1 not yet captured
+        _raw_lower = spec.raw_text.lower()
+        for _cat_map in (
+            {k: v[1] for k, v in self.item_level_map.items()},
+            _ASSET_ITEM_LEVELS,
+        ):
+            for _k, _lvl in _cat_map.items():
+                if _lvl > 1 and len(_k) >= 6 and (" " in _k or "-" in _k):
+                    if re.search(r"\b" + re.escape(_k) + r"\b", _raw_lower):
+                        reqs.append(LevelRequirement(f"Catalog item '{_k}' (Level {_lvl})", _lvl))
 
         min_level = max(1, min(20, max(r.min_level for r in reqs)))
         spec.requirements = reqs
