@@ -2367,6 +2367,56 @@ def _ancestry_feat_traits(ancestry_name: str, heritage_name: str = "") -> set[st
 # CORE PF2E GENERATOR ENGINE
 # ============================================================================
 
+
+def _normalize_sheet_spacing_and_rows(text: str) -> str:
+    if not text:
+        return ""
+    text = re.sub(r"([A-Za-z0-9\)\]])Runes:", r"\1 Runes:", text)
+    return text
+
+def _feat_prereqs_met(feat: dict, char_level: int = 1, ancestry: str = "", heritage: str = "", background: str = "", skills: dict | None = None, owned_feats: set[str] | None = None) -> bool:
+    if not isinstance(feat, dict):
+        return True
+    req_text = str(feat.get("prerequisites") or feat.get("prerequisite") or feat.get("access") or "").strip()
+    desc_text = str(feat.get("description") or "").strip()
+    combined = f"{req_text} {desc_text}".lower()
+    anc_l = (ancestry or "").lower()
+    her_l = (heritage or "").lower()
+    bg_l = (background or "").lower()
+    owned_l = {f.lower() for f in (owned_feats or set())}
+    skills_map = {k.lower(): v for k, v in (skills or {}).items()}
+
+    # Level check
+    flvl = feat.get("level") or feat.get("min_level")
+    if flvl is not None:
+        try:
+            if int(char_level) < int(flvl):
+                return False
+        except (TypeError, ValueError):
+            pass
+
+    # Origin / Access checks (e.g. Tian Xia origin, Mwangi Expanse, etc.)
+    for m in re.finditer(r"\baccess\s+([a-z0-9\s'-]+?)\s+origin\b", combined):
+        origin_req = m.group(1).strip()
+        if origin_req and origin_req not in anc_l and origin_req not in her_l and origin_req not in bg_l:
+            return False
+
+    # Explicit "origin" or ancestry/heritage requirement
+    if "tian xia origin" in combined and "tian xia" not in f"{anc_l} {her_l} {bg_l}":
+        return False
+
+    # Skill proficiency prerequisite (e.g. "expert in Stealth", "master in Athletics")
+    rank_order = {"t": 1, "trained": 1, "e": 2, "expert": 2, "m": 3, "master": 3, "l": 4, "legendary": 4}
+    for m in re.finditer(r"\b(trained|expert|master|legendary)\s+in\s+([a-z\s]+?)(?:[,;.)]|$|\s+or\b|\s+and\b)", req_text.lower()):
+        needed_rank = rank_order.get(m.group(1), 1)
+        sk_name = m.group(2).strip()
+        cur_val = skills_map.get(sk_name, 0)
+        cur_rank = rank_order.get(str(cur_val).lower(), cur_val if isinstance(cur_val, int) else 0)
+        if cur_rank < needed_rank:
+            return False
+
+    return True
+
 class PF2eGenerator:
     def __init__(self) -> None:
         self.ancestries = {a["name"].lower(): a for a in load_data("ancestries.json")}
