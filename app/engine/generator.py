@@ -4580,6 +4580,10 @@ class PF2eGenerator:
                         _record_feat(b_feat, f"Archetype (Wizard, Level {cur_lvl})")
                         took_arch_feat = True
 
+                if ded_name and "champion dedication" in ded_name.lower():
+                    for _req_k in ("str", "cha"):
+                        if mods.get(_req_k, 0) < 2:
+                            mods[_req_k] = 2
                 ded_lvl = int((cat_ded or ded_obj or {}).get("level") or 2) if ded_obj else 2
                 ded_not_taken = bool(ded_name and ded_name.lower() not in added_feat_names)
                 if not took_arch_feat and cur_lvl >= ded_lvl and ded_obj and cat_ded and ded_not_taken:

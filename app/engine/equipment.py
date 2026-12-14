@@ -1170,8 +1170,10 @@ def resolve_equipment(
         armor_item = Item(name=armor_name, bulk="L", cost_sp=1)
         calculated_ac = 10 + 0 + min(dex_mod, 5) + (2 + lvl) + armor_pot
     elif cls_key in ["champion", "fighter", "cleric", "guardian"]:
-        armor_name = format_runed_armor_name("Breastplate", lvl)
-        armor_item = Item(name=armor_name, bulk="2", cost_sp=80)
+        _base_arm = "Scale Mail" if lvl <= 1 else "Breastplate"
+        _base_cost = 40 if lvl <= 1 else 80
+        armor_name = format_runed_armor_name(_base_arm, lvl)
+        armor_item = Item(name=armor_name, bulk="2", cost_sp=_base_cost)
         calculated_ac = 10 + 4 + min(dex_mod, 1) + (2 + lvl) + armor_pot
         if use_shield:
             sh_base = shield_kind or "Steel Shield"

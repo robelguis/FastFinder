@@ -204,8 +204,9 @@ def export_to_foundry_actor(sheet_or_dict: Union[CharacterSheet, Dict[str, Any]]
                     })
                 target_loc = innate_entry_id
             else:
+                _base_cls_low = str(getattr(sheet, "character_class", "") or "").strip().lower()
                 for ded_cls, ded_trad in ded_tradition_map.items():
-                    if f"({ded_cls})" in sp_name_low and ded_trad != tradition:
+                    if ded_cls != _base_cls_low and f"({ded_cls})" in sp_name_low and ded_trad != tradition:
                         target_loc = _ensure_sub_entry(
                             f"ded_{ded_cls}",
                             f"{ded_trad.title()} ({ded_cls.title()} Dedication)",

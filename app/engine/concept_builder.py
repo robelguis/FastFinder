@@ -1168,6 +1168,8 @@ USER CONCEPT: "{concept_text}"
 
         if archetype_to_use and min_level >= 2:
             spec.archetype = archetype_to_use
+            if not any(archetype_to_use.lower() in (f or "").lower() for f in (spec.requested_feats or [])):
+                spec.requested_feats = list(spec.requested_feats or []) + [archetype_to_use]
 
         sheet = self.generator.generate(
             ancestry_name=spec.ancestry,
