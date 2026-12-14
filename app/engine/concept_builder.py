@@ -843,7 +843,7 @@ USER CONCEPT: "{concept_text}"
                         if clean_tok in _stop_words:
                             break
                         trimmed_s.append(tok)
-                    suffix = " ".join(trimmed_s)
+                    suffix = " " + " ".join(trimmed_s) if trimmed_s else ""
                 cleaned = (" ".join(p_tokens) + suffix).strip()
                 if cleaned:
                     spec.requested_armor = cleaned

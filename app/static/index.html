@@ -1795,6 +1795,60 @@ function updateHeritageDropdown() {
         return `<img class="gear-tile-svg" src="${iconUrl}" alt="${escapeHtml(cleanName)}" loading="lazy" onerror="this.style.display='none'" />`;
       }
 
+      if (window.DYNAMIC_ARMOR_IMAGE_MAP) {
+        const normName = nameLow.replace(/[^a-z0-9]+/g, ' ').trim();
+        const dynUrl = window.DYNAMIC_ARMOR_IMAGE_MAP[normName];
+        if (dynUrl) {
+          return `<img class="gear-tile-svg" src="${dynUrl}" alt="${escapeHtml(cleanName)}" loading="lazy" onerror="this.style.display='none'" />`;
+        }
+      }
+
+      // Dynamic category fallback for unmapped robes, cloaks, vestments, and armor
+      if (/\b(robe|robes|vestment|vestments|garb|tunic|tunics)\b/.test(nameLow)) {
+        const robeUrl = EQUIPMENT_IMAGE_MAP["bulky robes (functions as explorer's clothing)"] || EQUIPMENT_IMAGE_MAP["explorer's clothing"];
+        if (robeUrl) {
+          return `<img class="gear-tile-svg" src="${robeUrl}" alt="${escapeHtml(cleanName)}" loading="lazy" onerror="this.style.display='none'" />`;
+        }
+      }
+      if (/\b(cloak|cloaks|mantle|mantles)\b/.test(nameLow)) {
+        const cloakUrl = EQUIPMENT_IMAGE_MAP["berserker's cloak"] || EQUIPMENT_IMAGE_MAP["explorer's clothing"];
+        if (cloakUrl) {
+          return `<img class="gear-tile-svg" src="${cloakUrl}" alt="${escapeHtml(cleanName)}" loading="lazy" onerror="this.style.display='none'" />`;
+        }
+      }
+      if (/\b(plate|breastplate|half plate|full plate)\b/.test(nameLow)) {
+        return `<img class="gear-tile-svg" src="${EQUIPMENT_IMAGE_MAP["full plate"]}" alt="${escapeHtml(cleanName)}" loading="lazy" onerror="this.style.display='none'" />`;
+      }
+      if (/\b(chain|chainmail|chain mail|mail)\b/.test(nameLow)) {
+        return `<img class="gear-tile-svg" src="${EQUIPMENT_IMAGE_MAP["chainmail"]}" alt="${escapeHtml(cleanName)}" loading="lazy" onerror="this.style.display='none'" />`;
+      }
+      if (/\b(leather|hide|brigandine|armor|armour)\b/.test(nameLow)) {
+        return `<img class="gear-tile-svg" src="${EQUIPMENT_IMAGE_MAP["leather armor"]}" alt="${escapeHtml(cleanName)}" loading="lazy" onerror="this.style.display='none'" />`;
+      }
+
+      // Dynamic category fallback for custom robes, cloaks, vestments, and armor phrases
+      if (/\b(robe|robes|vestment|vestments|garb|tunic|tunics)\b/.test(nameLow)) {
+        const robeUrl = EQUIPMENT_IMAGE_MAP["bulky robes (functions as explorer's clothing)"] || EQUIPMENT_IMAGE_MAP["explorer's clothing"];
+        if (robeUrl) {
+          return `<img class="gear-tile-svg" src="${robeUrl}" alt="${escapeHtml(cleanName)}" loading="lazy" onerror="this.style.display='none'" />`;
+        }
+      }
+      if (/\b(cloak|cloaks|mantle|mantles)\b/.test(nameLow)) {
+        const cloakUrl = EQUIPMENT_IMAGE_MAP["berserker's cloak"] || EQUIPMENT_IMAGE_MAP["explorer's clothing"];
+        if (cloakUrl) {
+          return `<img class="gear-tile-svg" src="${cloakUrl}" alt="${escapeHtml(cleanName)}" loading="lazy" onerror="this.style.display='none'" />`;
+        }
+      }
+      if (/\b(plate|breastplate|half plate|full plate)\b/.test(nameLow)) {
+        return `<img class="gear-tile-svg" src="${EQUIPMENT_IMAGE_MAP["full plate"]}" alt="${escapeHtml(cleanName)}" loading="lazy" onerror="this.style.display='none'" />`;
+      }
+      if (/\b(chain|chainmail|chain mail|mail)\b/.test(nameLow)) {
+        return `<img class="gear-tile-svg" src="${EQUIPMENT_IMAGE_MAP["chainmail"]}" alt="${escapeHtml(cleanName)}" loading="lazy" onerror="this.style.display='none'" />`;
+      }
+      if (/\b(leather|hide|brigandine|armor|armour)\b/.test(nameLow)) {
+        return `<img class="gear-tile-svg" src="${EQUIPMENT_IMAGE_MAP["leather armor"]}" alt="${escapeHtml(cleanName)}" loading="lazy" onerror="this.style.display='none'" />`;
+      }
+
       const low = `${cleanName} ${kind || ''}`.toLowerCase();
 
       // Alchemical bombs & vials
