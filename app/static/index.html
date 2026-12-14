@@ -3753,11 +3753,25 @@ function updateHeritageDropdown() {
         const val = el ? (el.textContent || '').trim() : '';
         return val || fallback;
       };
-      const cleanRulesText = (raw) => String(raw || '')
-        .replace(/\$([^$]+)\$/g, '$1')
-        .replace(/\bActivate\s+f\s+Interact\b/gi, 'Activate (Interact)')
-        .replace(/\s{2,}/g, ' ')
-        .trim();
+      const balanceParens = (s) => {
+        let depth = 0;
+        for (const ch of s) {
+          if (ch === '(') depth += 1;
+          else if (ch === ')') depth = Math.max(0, depth - 1);
+        }
+        return depth > 0 ? s + ')'.repeat(depth) : s;
+      };
+      const cleanRulesText = (raw) => {
+        let s = String(raw || '')
+          .replace(/\$([^$]+)\$/g, '$1')
+          .replace(/\bActivate\s+f\s+Interact\b/gi, 'Activate (Interact)')
+          .replace(/\s{2,}/g, ' ')
+          .trim();
+        if (s.endsWith('...')) {
+          s = s.replace(/\.+$/, '').trim();
+        }
+        return balanceParens(s);
+      };
 
       const mods = data.attribute_mods || data.modifiers || data.attributes || {};
       const fmtMod = (n) => {
@@ -4096,20 +4110,42 @@ function updateHeritageDropdown() {
       ].filter(Boolean).join('');
 
       const equipGlossary = [];
-      if (eq.armor && typeof eq.armor === 'object' && eq.armor.description) {
-        equipGlossary.push({ name: eq.armor.name || 'Armor', text: cleanRulesText(eq.armor.description), consumable: false });
+      const seenEquipNames = new Set();
+      const pushEquipRule = (rawName, rawDesc, consumable = false, fallbackDesc = 'Equipped item.') => {
+        const cleanName = cleanRulesText(rawName);
+        if (!cleanName) return;
+        const key = cleanName.toLowerCase();
+        if (seenEquipNames.has(key)) return;
+        seenEquipNames.add(key);
+        const text = cleanRulesText(rawDesc) || fallbackDesc;
+        equipGlossary.push({ name: cleanName, text, consumable });
+      };
+      if (eq.armor) {
+        if (typeof eq.armor === 'object') {
+          pushEquipRule(eq.armor.name || 'Armor', eq.armor.description, false, 'Worn armor/garment.');
+        } else {
+          pushEquipRule(eq.armor, '', false, 'Worn armor/garment.');
+        }
       }
-      if (eq.shield && typeof eq.shield === 'object' && eq.shield.description) {
-        equipGlossary.push({ name: eq.shield.name || 'Shield', text: cleanRulesText(eq.shield.description), consumable: false });
+      if (eq.shield) {
+        if (typeof eq.shield === 'object') {
+          pushEquipRule(eq.shield.name || 'Shield', eq.shield.description, false, 'Shield.');
+        } else {
+          pushEquipRule(eq.shield, '', false, 'Shield.');
+        }
       }
       consumables.forEach(c => {
-        if (c && typeof c === 'object') {
-          equipGlossary.push({ name: c.name || 'Consumable', text: cleanRulesText(c.description || 'Consumable item.'), consumable: true });
+        if (!c) return;
+        if (typeof c === 'object') {
+          pushEquipRule(c.name || 'Consumable', c.description, true, 'Consumable item.');
+        } else {
+          pushEquipRule(c, '', true, 'Consumable item.');
         }
       });
       (Array.isArray(eq.gear) ? eq.gear : []).forEach(g => {
-        if (g && typeof g === 'object' && g.description) {
-          equipGlossary.push({ name: g.name || g.item || 'Gear', text: cleanRulesText(g.description), consumable: false });
+        if (!g) return;
+        if (typeof g === 'object') {
+          pushEquipRule(g.name || g.item || 'Gear', g.description, false, 'Adventuring gear.');
         }
       });
       equipGlossary.sort((a, b) => a.name.localeCompare(b.name));

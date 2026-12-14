@@ -361,6 +361,11 @@ def safe_action_cost(val: Any) -> Optional[int]:
 def clean_pf2e_text(text: str) -> str:
     if not text:
         return ""
+    text = text.replace("$", "") if "$" in text else text
+    if not text:
+        return ""
+    if not text:
+        return ""
     text = _RE_HTML_TAG.sub("", text)
     text = _RE_TEMPLATE.sub(lambda m: m.group(3) if m.group(3) else f"{m.group(2)}-foot {m.group(1)}", text)
     text = _RE_UUID_LABELED.sub(r"\1", text)

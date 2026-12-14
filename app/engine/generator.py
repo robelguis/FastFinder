@@ -435,6 +435,10 @@ def _resolve_ternary_expr(expr: str, level: int = 20) -> str:
 def clean_pf2e_text(text: str, level: int = 20) -> str:
     if not text:
         return ""
+    text = text.replace("$", "") if "$" in text else text
+    if not text:
+        return ""
+    text = str(text)
     text = _resolve_ternary_expr(text, level=level)
     text = _RE_HTML_TAG.sub("", text)
     text = _RE_TEMPLATE.sub(lambda m: m.group(3) if m.group(3) else f"{m.group(2)}-foot {m.group(1)}", text)
