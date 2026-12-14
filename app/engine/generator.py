@@ -2417,6 +2417,83 @@ def _feat_prereqs_met(feat: dict, char_level: int = 1, ancestry: str = "", herit
 
     return True
 
+_GRANTED_ABILITY_RE = re.compile(
+    r"\byou\s+(?:gain|can\s+use)\s+(?:the\s+|a\s+|an\s+)?([A-Z][A-Za-z0-9'\- ]{1,45}?)\s+(reaction|free action|action|activity)\b"
+)
+_GENERIC_BASIC_ACTIONS = {
+    "an", "a", "the", "one", "two", "three", "additional", "extra",
+    "recall knowledge", "interact", "stride", "step", "strike", "seek",
+    "sneak", "hide", "drop prone", "stand", "raise a shield", "take cover",
+    "escape", "demoralize", "feint", "tumble through", "create a diversion",
+    "make an impression", "request", "gather information", "coerce",
+    "perform", "treat wounds", "administer first aid", "cast a spell",
+}
+
+def _extract_granted_feat_abilities(
+    chosen_feats: List[FeatSummary],
+    catalog_feats: Optional[List[Dict[str, Any]]] = None,
+) -> List[FeatSummary]:
+    """Synthesize FeatSummary entries for named reactions/actions/activities granted by owned feats."""
+    if not chosen_feats:
+        return []
+    existing_low = {str(getattr(f, "name", "") or "").strip().lower() for f in chosen_feats}
+    cat_by_low = {
+        str(cf.get("name") or "").strip().lower(): cf
+        for cf in (catalog_feats or [])
+        if isinstance(cf, dict) and str(cf.get("name") or "").strip()
+    }
+    added: List[FeatSummary] = []
+    for f in list(chosen_feats):
+        fname = str(getattr(f, "name", "") or "").strip()
+        fdesc = str(getattr(f, "description", "") or "")
+        if not fdesc:
+            continue
+        fcat = str(getattr(f, "category", "") or "Granted Ability")
+        ftraits = [str(t).strip().lower() for t in (getattr(f, "traits", None) or []) if str(t).strip()]
+        inherited_traits = [t for t in ftraits if t not in {"lineage", "general", "skill"}]
+        for m in _GRANTED_ABILITY_RE.finditer(fdesc):
+            raw_abil = " ".join(m.group(1).split()).strip(" .,:;")
+            # Strip trailing narrative clauses like "as a", "instead of an Interact", "once per round as a"
+            raw_abil = re.split(r"\s+(?:as\s+a|instead\s+of|once\s+per|with\s+a)\b", raw_abil, maxsplit=1, flags=re.IGNORECASE)[0].strip(" .,:;")
+            kind = m.group(2).strip().lower()
+            key = raw_abil.lower()
+            if not raw_abil or key in _GENERIC_BASIC_ACTIONS or key == fname.lower() or key in existing_low:
+                continue
+            existing_low.add(key)
+
+            # FeatSummary.action_cost is Optional[int] (1, 2, 3, or None for reaction/free)
+            if kind in ("reaction", "free action"):
+                cost_int: Optional[int] = None
+            elif kind == "activity":
+                cost_int = 2
+            else:
+                cost_int = 1
+
+            cat_hit = cat_by_low.get(key)
+            if cat_hit:
+                desc_out = clean_pf2e_text(cat_hit.get("description") or fdesc)
+                traits_out = list(dict.fromkeys([str(t).strip().lower() for t in (cat_hit.get("traits") or inherited_traits) if str(t).strip()]))
+                cost_out = safe_action_cost(cat_hit.get("action_cost"))
+                if cost_out is None:
+                    cost_out = cost_int
+            else:
+                tail = fdesc[m.end():].lstrip(" .:-")
+                desc_out = clean_pf2e_text(tail) if len(tail) > 20 else clean_pf2e_text(fdesc)
+                extra_kind_trait = ["reaction"] if kind == "reaction" else (["free"] if kind == "free action" else [])
+                traits_out = list(dict.fromkeys(inherited_traits + extra_kind_trait))
+                cost_out = cost_int
+
+            added.append(FeatSummary(
+                id=f"granted-{re.sub(r'[^a-z0-9]+', '-', key).strip('-')}",
+                name=raw_abil,
+                category="Reaction" if kind == "reaction" else ("Free Action" if kind == "free action" else f"{fcat} ({fname})"),
+                action_cost=cost_out,
+                traits=traits_out,
+                description=desc_out,
+            ))
+    return added
+
+
 class PF2eGenerator:
     def __init__(self) -> None:
         self.ancestries = {a["name"].lower(): a for a in load_data("ancestries.json")}
@@ -3122,6 +3199,7 @@ class PF2eGenerator:
         primary_companion = collected_partners[0] if collected_partners else None
         extra_partners = collected_partners[1:] if len(collected_partners) > 1 else []
 
+        chosen_feats.extend(_extract_granted_feat_abilities(chosen_feats, getattr(self, "feats", None)))
         _feat_names_low = {str(getattr(f, "name", "") or "").strip().lower() for f in (chosen_feats or [])}
         if any("celebrity dedication" in n for n in _feat_names_low) and "upstage" not in _feat_names_low:
             chosen_feats.append(FeatSummary(
@@ -3847,6 +3925,7 @@ class PF2eGenerator:
             print(f"Pre-export validator warning (falling back to raw sheet): {exc}")
             return raw_sheet
 
+    
     def _sync_feat_skill_prereqs(self, sheet: CharacterSheet) -> CharacterSheet:
         """Ensures skills required by granted feats (such as Nature for Natural Medicine) meet required ranks."""
         attrs_obj = getattr(sheet, "attributes", None)
