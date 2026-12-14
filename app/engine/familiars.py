@@ -191,12 +191,18 @@ def resolve_familiar(
 
 
     FLYING_BIRDS = {"hawk", "falcon", "eagle", "owl", "raven", "crow"}
+    CLIMBING_REPTILES = {"salamander", "lizard", "gecko", "chameleon", "newt", "iguana"}
     if extracted_species:
         ext_low = extracted_species.lower()
         if ext_low in FLYING_BIRDS:
             cfg = dict(cfg)
             cfg["speed"] = "10 ft, fly 60 ft" if ext_low in ("hawk", "falcon", "eagle") else "10 ft, fly 30 ft"
             cfg["innate_abilities"] = ["Flier", "Keen Eyes"]
+            cfg["aquatic"] = False
+        elif ext_low in CLIMBING_REPTILES:
+            cfg = dict(cfg)
+            cfg["speed"] = "20 ft, climb 20 ft"
+            cfg["innate_abilities"] = ["Tough", "Scent"] if ext_low == "salamander" else ["Climber", "Scent"]
             cfg["aquatic"] = False
 
     # Remaster rules: HP = 5 * Master Level

@@ -1132,7 +1132,13 @@ def resolve_equipment(
             "padded armor": ("Padded Armor", "light", 1, 3, "1"),
             "explorer's clothing": ("Explorer's Clothing", "unarmored", 0, 5, "L"),
         }
-        cand = armor_catalog.get(requested_armor.strip().lower())
+        req_low = requested_armor.strip().lower()
+        cand = armor_catalog.get(req_low)
+        if not cand and any(tok in req_low for tok in ("robe", "robes", "vestment", "garb", "cloak")):
+            title_armor = " ".join(w.capitalize() if w.lower() not in {"of", "the", "and", "in", "a", "an"} else w.lower() for w in requested_armor.strip().split())
+            if title_armor and title_armor[0].islower():
+                title_armor = title_armor[0].upper() + title_armor[1:]
+            cand = (title_armor, "unarmored", 0, 5, "L")
         if cand:
             heavy_classes = {"champion", "fighter", "guardian"}
             medium_classes = heavy_classes | {"barbarian", "cleric", "druid", "inventor", "magus", "ranger", "thaumaturge", "vindicator", "commander"}
