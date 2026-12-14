@@ -849,7 +849,7 @@ def resolve_equipment(
                 else:
                     normalized_weps.append(w)
             raw_weps = normalized_weps
-        max_gp = 5.5 if lvl == 1 else float(wealth_cfg.get("lump_gp", 30))
+        max_gp = 4.0 if lvl == 1 else float(wealth_cfg.get("lump_gp", 30))
         spent_gp = 0.0
         affordable_weps = []
         for w in raw_weps:
@@ -1287,7 +1287,7 @@ def resolve_equipment(
     has_pincer_choice = bool(re.search(r"\bpincers?\b", ancestry_search_blob))
     has_claw_choice = bool(re.search(r"\bclaws?\b", ancestry_search_blob))
     already_has_arm_strike = any(
-        any(tok in str(getattr(s, "name", "") or "").lower() for tok in ("claw", "pincer"))
+        str(getattr(s, "name", "") or "").strip().lower() in ("claw", "pincer")
         for s in (strikes or [])
     )
     if not already_has_arm_strike and (has_automaton_armament or bool(re.search(r"\b(?:pincer|claw|claws|natural attack|lizardfolk|iruxi)\b", ancestry_search_blob))):

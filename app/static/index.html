@@ -3880,11 +3880,18 @@ function updateHeritageDropdown() {
         if (cname) wornList.push(`${cname}${qty}`);
       });
 
-      const stowedList = (Array.isArray(eq.gear) ? eq.gear : []).map(g => {
-        if (typeof g === 'string') return cleanRulesText(g);
-        const qty = g.quantity && g.quantity > 1 ? ` (${g.quantity})` : '';
-        return cleanRulesText(`${g.name || g.item || ''}${qty}`);
+      const stowedEntries = (Array.isArray(eq.gear) ? eq.gear : []).map(g => {
+        const raw = typeof g === 'string'
+          ? g
+          : `${g.name || g.item || ''}${(g.quantity && g.quantity > 1) ? ` (${g.quantity})` : ''}`;
+        const cleaned = cleanRulesText(raw).replace(/\s*\([^()]{25,}\)/g, '').replace(/\s+/g, ' ').trim();
+        const shortName = cleaned.split(/\.\s+(?:Activate|This\s+|A\s+creature|You\s+)/i)[0].trim();
+        return shortName || cleaned;
       }).filter(Boolean);
+      const stowedList = stowedEntries;
+      const stowedPrintHtml = stowedEntries.length
+        ? stowedEntries.map(item => `<div style="margin-bottom:2px;">&bull; ${escapeHtml(item)}</div>`).join('')
+        : '&mdash;';
 
       const moneyEls = Array.from(document.querySelectorAll('#moneyContainer span, #moneyContainer div'));
       const moneyText = moneyEls.map(el => el.textContent.trim()).filter(Boolean).join(' • ');
@@ -4074,8 +4081,23 @@ function updateHeritageDropdown() {
       let spellsPrintHtml = '';
       if (spellData && typeof spellData === 'object') {
         const cantrips = Array.isArray(spellData.cantrips) ? spellData.cantrips : [];
-        const rankedSpells = Array.isArray(spellData.spells) ? spellData.spells : [];
-        const allSpells = [...cantrips.map(s => ({ ...s, isCantrip: true })), ...rankedSpells];
+        const rankedSpells = Array.isArray(spellData.spells) ? [...spellData.spells] : [];
+        for (let r = 1; r <= 10; r++) {
+          const rList = spellData[`rank_${r}_spells`];
+          if (Array.isArray(rList)) {
+            rList.forEach(sp => {
+              if (typeof sp === 'string') {
+                rankedSpells.push({ name: sp, rank: r });
+              } else if (sp && typeof sp === 'object') {
+                rankedSpells.push({ ...sp, rank: sp.rank ?? r });
+              }
+            });
+          }
+        }
+        const allSpells = [
+          ...cantrips.map(s => (typeof s === 'string' ? { name: s, isCantrip: true } : { ...s, isCantrip: true })),
+          ...rankedSpells,
+        ];
         if (allSpells.length) {
           spellsPrintHtml = `<div class="pp-sec-hdr">Spellcasting (${escapeHtml(spellData.tradition || 'Primal')})</div>
             <div class="pp-note">Spell DC ${escapeHtml(String(spellData.spell_dc ?? txt('spellDc', '')))} | Spell Attack ${escapeHtml(fmtMod(spellData.spell_attack ?? 0))}</div>
@@ -4220,7 +4242,7 @@ function updateHeritageDropdown() {
                 <table class="pp-kv-table" style="margin-bottom:5px;">
                   <tr><td class="pp-kv-key">Bulk</td><td>${escapeHtml(String(eq.bulk_summary || `Maximum: ${5 + (parseInt(strVal, 10) || 0)} Bulk`))}</td></tr>
                   <tr><td class="pp-kv-key">Worn</td><td>${escapeHtml(wornList.filter(Boolean).join(', ') || '—')}</td></tr>
-                  <tr><td class="pp-kv-key">Stowed</td><td>${escapeHtml(stowedList.join(', ') || '—')}</td></tr>
+                  <tr><td class="pp-kv-key">Stowed</td><td>${stowedPrintHtml}</td></tr>
                   <tr><td class="pp-kv-key">Wealth</td><td>${escapeHtml(wealthText)}</td></tr>
                 </table>
 
