@@ -2405,6 +2405,7 @@ def _infer_character_origin(
     anc_obj: Optional[Dict[str, Any]] = None,
     heritage_name: Optional[str] = None,
     explicit_origin: Optional[str] = None,
+    feats_list: Optional[list] = None,
 ) -> Optional[str]:
     """Derives a single consistent cultural/ethnic/national/regional origin when present."""
     if explicit_origin and str(explicit_origin).strip():
@@ -2412,7 +2413,12 @@ def _infer_character_origin(
     bg_desc = str((bg_obj or {}).get("description") or "")
     bg_traits = " ".join(str(t) for t in ((bg_obj or {}).get("traits") or []))
     anc_traits = " ".join(str(t) for t in ((anc_obj or {}).get("traits") or []))
-    blob = f"{concept_text or ''} {bg_desc} {bg_traits} {anc_traits} {heritage_name or ''}".lower()
+    feat_blob = " ".join(
+        f"{f.get('name', '') if isinstance(f, dict) else getattr(f, 'name', '')} "
+        f"{f.get('description', '') if isinstance(f, dict) else getattr(f, 'description', '')}"
+        for f in (feats_list or [])
+    )
+    blob = f"{concept_text or ''} {bg_desc} {bg_traits} {anc_traits} {heritage_name or ''} {feat_blob}".lower()
     for pat in (
         r"\baccess\s+([a-z0-9'\- ]+?)\s+(?:ethnicity|nationality|origin)\b",
         r"\b(tian xia|mwangi expanse|cheliax|chelaxian|uhlam|alijae|absalom|osirion|varisia|mwangi|golden road|shining kingdoms|broken lands|merabite)\b",
@@ -3194,6 +3200,7 @@ class PF2eGenerator:
         domain_name: Optional[str] = None,
         strict_only_weapon: bool = False,
         companion_species: Optional[str] = None,
+        companion_name: Optional[str] = None,
         char_origin: Optional[str] = None,
     ) -> CharacterSheet:
         cls_name_lower = cls["name"].lower()
@@ -3885,6 +3892,18 @@ class PF2eGenerator:
                 elif hasattr(_st, "traits"):
                     _st.traits = _tr
 
+        if companion_name and collected_partners:
+            _fam_partner = next(
+                (p for p in collected_partners if "familiar" in f"{getattr(p, 'creature_type', '') or ''} {getattr(p, 'sub_type', '') or ''}".lower()),
+                collected_partners[0],
+            )
+            _cur_pname = str(getattr(_fam_partner, "name", "") or "")
+            if "(" in _cur_pname and ")" in _cur_pname:
+                _suffix = _cur_pname[_cur_pname.find("("):]
+                _fam_partner.name = f"{companion_name.strip()} {_suffix}"
+            else:
+                _fam_partner.name = companion_name.strip()
+
         if companion_species and collected_partners:
             target_comp = next(
                 (p for p in collected_partners if "familiar" not in f"{getattr(p, 'creature_type', '') or ''} {getattr(p, 'sub_type', '') or ''}".lower()),
@@ -3943,12 +3962,39 @@ class PF2eGenerator:
                     if _note not in _cur:
                         _st.notes = f"{_cur} {_note}".strip()
 
+        _feat_desc_lookup = {
+            str(f.get("name") or "").strip().lower(): str(f.get("description") or "")
+            for f in (getattr(self, "feats", None) or [])
+            if isinstance(f, dict)
+        }
+        if not char_origin:
+            for _cf in (chosen_feats or []):
+                _fn_l = str(getattr(_cf, "name", "") or "").strip().lower()
+                _fd_raw = str(getattr(_cf, "description", "") or "") or _feat_desc_lookup.get(_fn_l, "")
+                _cblob = f"{_fn_l} {_fd_raw}".lower()
+                _am = re.search(r"\baccess\s+([a-z0-9'\- ]+?)\s+(?:ethnicity|nationality|origin)\b", _cblob)
+                if _am:
+                    char_origin = " ".join(_am.group(1).split()).strip().title()
+                    break
+
+        _fnames_now = {str(getattr(f, "name", "") or "").strip().lower() for f in (chosen_feats or [])}
+        if "familiar master dedication" in _fnames_now and ("familiar" in _fnames_now or bool(collected_partners)) and "enhanced familiar" not in _fnames_now:
+            chosen_feats.append(FeatSummary(
+                id="feat-enhanced-familiar-fmd",
+                name="Enhanced Familiar",
+                category="Archetype (Familiar Master)",
+                action_cost=None,
+                traits=["archetype"],
+                description="Your familiar gains two additional familiar abilities each day (for a total of 4).",
+            ))
+
         raw_sheet = CharacterSheet(
             name=name,
             level=level,
             ancestry=anc["name"],
             ancestry_description=ancestry_description,
             heritage=heritage_name,
+            origin=char_origin,
             background=background_name,
             background_description=background_description,
             character_class=cls["name"],
@@ -4130,7 +4176,7 @@ class PF2eGenerator:
             ]
             pool_bg = bgs_with_feat or eligible_bgs or list(self.backgrounds.values())
             bg = random.choice(pool_bg)
-        char_origin = _infer_character_origin(concept_text, bg, anc, heritage_name, char_origin)
+        char_origin = _infer_character_origin(concept_text, bg, anc, heritage_name, char_origin, getattr(self, 'feats', None))
 
         _forced_heritage_name = None
         if not (str(heritage_name or "").strip()) and anc and requested_feats:
@@ -5242,6 +5288,7 @@ class PF2eGenerator:
             domain_name=domain_name,
             strict_only_weapon=strict_only_weapon,
             companion_species=companion_species,
+            companion_name=getattr(build_spec, "companion_name", None),
         ))
 
 

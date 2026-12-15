@@ -87,6 +87,7 @@ class BuildSpec:
     wants_companion: bool = False
     companion_kind: Optional[str] = None
     companion_species: Optional[str] = None
+    companion_name: Optional[str] = None
     wants_secondary_pet: bool = False
     preferred_attribute: Optional[str] = None
     requested_weapons: List[str] = field(default_factory=list)
@@ -380,6 +381,13 @@ USER CONCEPT: "{concept_text}"
             m_lead_name = re.match(r"^([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,3})\s*,\s*(?:level|lvl|l)\s*\d{1,2}\b", text)
             if m_lead_name:
                 spec.char_name = m_lead_name.group(1).strip()
+        if not spec.char_name:
+            m_named = re.search(
+                r"(?<!familiar\s)(?<!companion\s)(?<!pet\s)(?<!eidolon\s)\b(?:named|called)\s+([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,3})",
+                text,
+            )
+            if m_named:
+                spec.char_name = m_named.group(1).strip()
         m_deity = re.search(r"\b(?:and|with|deity\s*:?)\s+([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,2})\s+deity\b", text)
         if m_deity and not spec.deity:
             spec.deity = m_deity.group(1).strip()
@@ -469,6 +477,16 @@ USER CONCEPT: "{concept_text}"
             spec.character_class = resolved_llm_cls or matched_non_ded_cls or self._match_longest_phrase(text_lower, self.class_map)
 
         spec.subclass = llm_data.get("subclass") or None
+        if (spec.character_class or "").lower() == "wizard" and not spec.subclass:
+            m_school = re.search(
+                r"\b(school\s+of\s+(?:the\s+)?[a-z][a-z\s'\-]{2,40}?)(?=\s+(?:named|called|with|who|carrying|and|level|lvl)\b|,|\.|$)",
+                text_lower,
+            )
+            if m_school:
+                raw_sch = " ".join(m_school.group(1).split())
+                words = [w if w in ("of", "the") else w.capitalize() for w in raw_sch.split()]
+                words[0] = "School"
+                spec.subclass = " ".join(words)
 
         # 2b. Deterministic Champion cause extraction so holy/redeemer/etc. never fall back randomly
         if (spec.character_class or "").lower() == "champion" and not spec.subclass:
@@ -643,6 +661,12 @@ USER CONCEPT: "{concept_text}"
                     spec.companion_kind = "familiar"
                 else:
                     spec.companion_kind = "animal"
+            m_pet_name = re.search(
+                r"\b(?:familiar|companion|pet|eidolon)\s+(?:named|called)\s+([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,2})",
+                text,
+            )
+            if m_pet_name and hasattr(spec, "companion_name"):
+                spec.companion_name = m_pet_name.group(1).strip()
             # Map companion kind to native class or dedication archetype if unspecified
             cls_l = (spec.character_class or "").lower()
             if cls_l == "inventor" and spec.companion_kind == "construct" and not spec.subclass:

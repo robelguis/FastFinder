@@ -2129,7 +2129,8 @@ function updateHeritageDropdown() {
         : (data.ancestry ? `Unnamed ${data.ancestry}` : "Hero");
       document.getElementById('sheetName').textContent = displayName;
 
-      const ancestryText = data.heritage ? `${data.ancestry} (${data.heritage})` : (data.ancestry || "Human");
+      const baseAncText = data.heritage ? `${data.ancestry} (${data.heritage})` : (data.ancestry || "Human");
+      const ancestryText = data.origin ? `${baseAncText} — ${data.origin}` : baseAncText;
       document.getElementById('sheetAncestry').textContent = ancestryText;
       const ancTraitsEl = document.getElementById('sheetAncestryTraits');
       if (ancTraitsEl) {
