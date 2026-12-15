@@ -1267,28 +1267,50 @@ function updateHeritageDropdown() {
     if (!ancestrySelect || !heritageSelect) return;
 
     const ancestryVal = ancestrySelect.value.toLowerCase().trim();
-    
+
     // Reset dropdown options to default
     heritageSelect.innerHTML = '<option value="">Any Heritage</option>';
-    
+
     const existingLower = new Set();
-    // Populate matching official heritages if available
-    if (ancestryHeritagesMap[ancestryVal]) {
-        ancestryHeritagesMap[ancestryVal].forEach(h => {
-            const opt = document.createElement('option');
-            opt.value = h;
-            opt.textContent = h;
-            heritageSelect.appendChild(opt);
-            existingLower.add(h.toLowerCase());
-        });
+    const mergedAncestryHeritages = [];
+    if (window.apiHeritagesByAncestry && Array.isArray(window.apiHeritagesByAncestry[ancestryVal])) {
+        mergedAncestryHeritages.push(...window.apiHeritagesByAncestry[ancestryVal]);
+    }
+    if (Array.isArray(ancestryHeritagesMap[ancestryVal])) {
+        mergedAncestryHeritages.push(...ancestryHeritagesMap[ancestryVal]);
     }
 
-    const versatileHeritages = [
+    mergedAncestryHeritages.forEach(h => {
+        if (!h) return;
+        const low = String(h).toLowerCase().trim();
+        if (!low || existingLower.has(low)) return;
+        const opt = document.createElement('option');
+        opt.value = h;
+        opt.textContent = h;
+        heritageSelect.appendChild(opt);
+        existingLower.add(low);
+    });
+
+    const fallbackVersatile = [
         "Aiuvarin", "Dromaar", "Nephilim", "Dragonblood", "Beastkin",
         "Changeling", "Duskwalker", "Undine", "Sylph", "Ifrit",
-        "Oread", "Suli", "Talos", "Ardande", "Aphorite", "Ganzi", "Reflection"
+        "Oread", "Suli", "Talos", "Ardande", "Aphorite", "Ganzi",
+        "Dhampir", "Hungerseed", "Naari", "Reflection"
     ];
-    const extraVersatile = versatileHeritages.filter(vh => !existingLower.has(vh.toLowerCase()));
+    const versatileSource = (Array.isArray(window.apiVersatileHeritages) && window.apiVersatileHeritages.length > 0)
+        ? [...window.apiVersatileHeritages, ...fallbackVersatile]
+        : fallbackVersatile;
+
+    const extraVersatile = [];
+    const seenVersLower = new Set();
+    versatileSource.forEach(vh => {
+        if (!vh) return;
+        const low = String(vh).toLowerCase().trim();
+        if (!low || existingLower.has(low) || seenVersLower.has(low)) return;
+        seenVersLower.add(low);
+        extraVersatile.push(vh);
+    });
+
     if (extraVersatile.length > 0) {
         const group = document.createElement('optgroup');
         group.label = 'Versatile Heritages';
@@ -1301,6 +1323,7 @@ function updateHeritageDropdown() {
         heritageSelect.appendChild(group);
     }
 }
+
     async function loadOptions(retries = 3) {
       try {
         let data = null;
@@ -1309,6 +1332,12 @@ function updateHeritageDropdown() {
             const res = await fetch('/api/options', { cache: 'no-store' });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             data = await res.json();
+            if (data && data.heritages && typeof data.heritages === 'object') {
+              window.apiHeritagesByAncestry = data.heritages;
+            }
+            if (data && Array.isArray(data.versatile_heritages)) {
+              window.apiVersatileHeritages = data.versatile_heritages;
+            }
             break;
           } catch (fetchErr) {
             if (attempt === retries) throw fetchErr;

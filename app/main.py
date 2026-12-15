@@ -10,6 +10,7 @@ from app.engine.archetypes import get_all_archetype_names
 from app.engine.deities import get_all_deities, list_all_domains
 from app.engine.foundry import export_to_foundry_actor
 from app.engine.generator import PF2eGenerator
+from app.engine.heritages import ANCESTRY_HERITAGES, VERSATILE_HERITAGES
 from app.portrait_generator import PortraitGenerationError, generate_character_portrait
 from app.engine.subclasses import CLASS_SUBCLASSES
 
@@ -66,6 +67,11 @@ def get_options():
             for d in get_all_deities()
         },
         "domains": list_all_domains(),
+        "heritages": {
+            k.lower(): [h["name"] for h in v if h.get("name")]
+            for k, v in ANCESTRY_HERITAGES.items()
+        },
+        "versatile_heritages": [vh["name"] for vh in VERSATILE_HERITAGES if vh.get("name")],
     }
 
 
