@@ -1080,6 +1080,19 @@ def resolve_equipment(
     for ast in ancestry_strikes_to_add:
         if not any(ast.name.lower() in s.name.lower() for s in strikes):
             strikes.append(ast)
+        if ("lizardfolk" in ancestry_search_blob or "iruxi" in ancestry_search_blob) and not any(
+            "claw" in (getattr(s, "name", "") or "").lower() for s in strikes
+        ):
+            strikes.append(compute_strike(
+                name="Claw",
+                base_dice="1d4",
+                damage_type="Slashing",
+                traits=["Agile", "Finesse", "Unarmed"],
+                level=lvl,
+                class_name=class_name,
+                attrs=attrs_map,
+                is_unarmed=True,
+            ))
 
     if cls_key == "alchemist":
         bomb_tier = "greater" if lvl >= 11 else ("moderate" if lvl >= 3 else "lesser")

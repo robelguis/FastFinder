@@ -282,6 +282,7 @@ def check_feat_prerequisites(
     perception_rank: int = 2,
     languages: Optional[Set[str]] = None,
     heritage_name: str = "",
+    origin: str = "",
 ) -> bool:
     skill_ranks = {str(k).strip().lower(): int(v) for k, v in (skill_ranks or {}).items()}
     languages_lower = {str(l).strip().lower() for l in languages} if languages is not None else None
@@ -299,6 +300,25 @@ def check_feat_prerequisites(
         archetype_name=archetype_name,
     ):
         return False
+
+    feat_blob = f"{str(feat.get('access') or '')} {' '.join(prereqs)} {str(feat.get('description') or '')}".lower()
+    cand_access_tags = {
+        " ".join(m.group(1).split()).strip()
+        for m in re.finditer(r"\baccess\s+([a-z0-9'\- ]+?)\s+(?:ethnicity|nationality|origin)\b", feat_blob)
+        if " ".join(m.group(1).split()).strip()
+    }
+    if cand_access_tags:
+        owned_access_tags: Set[str] = set()
+        for o_name in owned_lower:
+            o_base = re.sub(r"\s*\([^)]*\)", "", o_name).strip()
+            for k in (o_name, o_base):
+                if k and k in _FEAT_ACCESS_INDEX:
+                    owned_access_tags.update(_FEAT_ACCESS_INDEX[k])
+        origin_low = " ".join((origin or "").lower().split()).strip()
+        if origin_low and not any(origin_low == t or origin_low in t or t in origin_low for t in cand_access_tags):
+            return False
+        if owned_access_tags and not cand_access_tags.issubset(owned_access_tags):
+            return False
 
     for p in prereqs:
         p_clean = p.strip()
@@ -502,12 +522,14 @@ def calculate_feat_weight(
 
 
 _FEAT_PREREQ_INDEX: Dict[str, str] = {}
+_FEAT_ACCESS_INDEX: Dict[str, Set[str]] = {}
 _DOWNSTREAM_CACHE: Dict[tuple, Set[str]] = {}
 
 
 def build_feat_prereq_index(feats_catalog: list) -> None:
-    """Populates lowercase prerequisite text lookup for forward chain-completion weighting."""
+    """Populates lowercase prerequisite text and cultural/origin access tag indices."""
     idx: Dict[str, str] = {}
+    acc_idx: Dict[str, Set[str]] = {}
     for f in (feats_catalog or []):
         if not isinstance(f, dict):
             continue
@@ -518,6 +540,16 @@ def build_feat_prereq_index(feats_catalog: list) -> None:
         p_txt = " ".join(str(x) for x in raw_p).lower() if isinstance(raw_p, list) else str(raw_p).lower()
         if p_txt:
             idx[nm] = p_txt
+        f_blob = f"{str(f.get('access') or '')} {p_txt} {str(f.get('description') or '')}".lower()
+        tags = {
+            " ".join(m.group(1).split()).strip()
+            for m in re.finditer(r"\baccess\s+([a-z0-9'\- ]+?)\s+(?:ethnicity|nationality|origin)\b", f_blob)
+            if " ".join(m.group(1).split()).strip()
+        }
+        if tags:
+            acc_idx[nm] = tags
     _FEAT_PREREQ_INDEX.clear()
     _FEAT_PREREQ_INDEX.update(idx)
+    _FEAT_ACCESS_INDEX.clear()
+    _FEAT_ACCESS_INDEX.update(acc_idx)
     _DOWNSTREAM_CACHE.clear()

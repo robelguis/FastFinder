@@ -206,6 +206,7 @@ class CharacterSheet(BaseModel):
     heritage: Optional[str] = None
     background: str
     background_description: Optional[str] = None
+    origin: Optional[str] = None
     character_class: str
     subclass: Optional[SubclassSummary] = None
     deity: Optional[DeitySummary] = None

@@ -2368,6 +2368,29 @@ def _ancestry_feat_traits(ancestry_name: str, heritage_name: str = "") -> set[st
 # ============================================================================
 
 
+def _infer_character_origin(
+    concept_text: Optional[str] = None,
+    bg_obj: Optional[Dict[str, Any]] = None,
+    anc_obj: Optional[Dict[str, Any]] = None,
+    heritage_name: Optional[str] = None,
+    explicit_origin: Optional[str] = None,
+) -> Optional[str]:
+    """Derives a single consistent cultural/ethnic/national/regional origin when present."""
+    if explicit_origin and str(explicit_origin).strip():
+        return " ".join(str(explicit_origin).strip().split())
+    bg_desc = str((bg_obj or {}).get("description") or "")
+    bg_traits = " ".join(str(t) for t in ((bg_obj or {}).get("traits") or []))
+    anc_traits = " ".join(str(t) for t in ((anc_obj or {}).get("traits") or []))
+    blob = f"{concept_text or ''} {bg_desc} {bg_traits} {anc_traits} {heritage_name or ''}".lower()
+    for pat in (
+        r"\baccess\s+([a-z0-9'\- ]+?)\s+(?:ethnicity|nationality|origin)\b",
+        r"\b(tian xia|mwangi expanse|cheliax|chelaxian|uhlam|alijae|absalom|osirion|varisia|mwangi)\b",
+    ):
+        m = re.search(pat, blob)
+        if m:
+            return " ".join(m.group(1).split()).strip().title()
+    return None
+
 def _normalize_sheet_spacing_and_rows(text: str) -> str:
     if not text:
         return ""
@@ -3093,6 +3116,7 @@ class PF2eGenerator:
         domain_name: Optional[str] = None,
         strict_only_weapon: bool = False,
         companion_species: Optional[str] = None,
+        char_origin: Optional[str] = None,
     ) -> CharacterSheet:
         cls_name_lower = cls["name"].lower()
         sub_name = (
@@ -3200,6 +3224,13 @@ class PF2eGenerator:
         extra_partners = collected_partners[1:] if len(collected_partners) > 1 else []
 
         chosen_feats.extend(_extract_granted_feat_abilities(chosen_feats, getattr(self, "feats", None)))
+        if not char_origin:
+            for cf in (chosen_feats or []):
+                cblob = f"{getattr(cf, 'name', '') or ''} {getattr(cf, 'description', '') or ''}".lower()
+                am = re.search(r"\baccess\s+([a-z0-9'\- ]+?)\s+(?:ethnicity|nationality|origin)\b", cblob)
+                if am:
+                    char_origin = " ".join(am.group(1).split()).strip().title()
+                    break
         _feat_names_low = {str(getattr(f, "name", "") or "").strip().lower() for f in (chosen_feats or [])}
         if any("celebrity dedication" in n for n in _feat_names_low) and "upstage" not in _feat_names_low:
             chosen_feats.append(FeatSummary(
@@ -3975,6 +4006,7 @@ class PF2eGenerator:
         requested_armor = getattr(build_spec, "requested_armor", None) if build_spec else None
         companion_species = getattr(build_spec, "companion_species", None) if build_spec else None
         req_skills_spec = dict(getattr(build_spec, "requested_skills", None) or {}) if build_spec else {}
+        char_origin = getattr(build_spec, "origin", None) if build_spec else None
         if not requested_feats and build_spec and getattr(build_spec, "requested_feats", None):
             requested_feats = list(build_spec.requested_feats)
 
@@ -4009,6 +4041,7 @@ class PF2eGenerator:
             ]
             pool_bg = bgs_with_feat or eligible_bgs or list(self.backgrounds.values())
             bg = random.choice(pool_bg)
+        char_origin = _infer_character_origin(concept_text, bg, anc, heritage_name, char_origin)
 
         _forced_heritage_name = None
         if not (str(heritage_name or "").strip()) and anc and requested_feats:
@@ -4388,7 +4421,7 @@ class PF2eGenerator:
                 and f.get("level") == 1
                 and bool(anc_traits_l1 & {t.lower() for t in f.get("traits", [])})
                 and f["name"].lower() not in added_feat_names
-                and check_feat_prerequisites(f, skills_l1, {cf.name for cf in chosen_feats}, mods, 1, subclass_name=sub_n_val, languages=assigned_langs_set)
+                and check_feat_prerequisites(f, skills_l1, {cf.name for cf in chosen_feats}, mods, 1, subclass_name=sub_n_val, languages=assigned_langs_set, origin=char_origin or "")
             ]
             if lvl1_anc_feats:
                 _record_feat(random.choice(lvl1_anc_feats), "Ancestry (Level 1)")
@@ -4410,7 +4443,7 @@ class PF2eGenerator:
                     if f.get("category") == "ancestry"
                     and f.get("level") == 1
                     and f["name"].lower() not in added_feat_names
-                    and check_feat_prerequisites(f, skills_l1, {cf.name for cf in chosen_feats}, mods, 1, subclass_name=sub_n_val, languages=assigned_langs_set)
+                    and check_feat_prerequisites(f, skills_l1, {cf.name for cf in chosen_feats}, mods, 1, subclass_name=sub_n_val, languages=assigned_langs_set, origin=char_origin or "")
                 ]
                 if lvl1_anc_feats:
                     _record_feat(random.choice(lvl1_anc_feats), "Ancestry (Level 1)")
@@ -4422,7 +4455,7 @@ class PF2eGenerator:
                 f for f in self.feats
                 if f.get("category") == "general" and f.get("level") == 1
                 and f["name"].lower() not in added_feat_names
-                and check_feat_prerequisites(f, skills_l1, {cf.name for cf in chosen_feats}, mods, 1, subclass_name=sub_n_val, languages=assigned_langs_set)
+                and check_feat_prerequisites(f, skills_l1, {cf.name for cf in chosen_feats}, mods, 1, subclass_name=sub_n_val, languages=assigned_langs_set, origin=char_origin or "")
             ]
             if v_gen:
                 _record_feat(random.choice(v_gen), "General (Versatile Heritage)", enrich=True)
@@ -4433,7 +4466,7 @@ class PF2eGenerator:
                 and "multiclass" in [t.lower() for t in (f.get("traits") or [])]
                 and cls_name_lower not in f.get("name", "").lower()
                 and f["name"].lower() not in added_feat_names
-                and check_feat_prerequisites(f, skills_l1, {cf.name for cf in chosen_feats}, mods, 1, subclass_name=sub_n_val, languages=assigned_langs_set)
+                and check_feat_prerequisites(f, skills_l1, {cf.name for cf in chosen_feats}, mods, 1, subclass_name=sub_n_val, languages=assigned_langs_set, origin=char_origin or "")
             ]
             if ae_deds:
                 _record_feat(random.choice(ae_deds), "Archetype (Ancient Elf)")
@@ -4442,7 +4475,7 @@ class PF2eGenerator:
         if cls_name_lower in LVL1_CLASS_FEAT_CLASSES:
             skills_l1 = _skill_ranks_at(1)
             pinned_cls1 = _pop_pinned("class", 1, traits_filter=cls_name_lower)
-            if pinned_cls1 and check_feat_prerequisites(pinned_cls1, skills_l1, {cf.name for cf in chosen_feats}, mods, 1, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set):
+            if pinned_cls1 and check_feat_prerequisites(pinned_cls1, skills_l1, {cf.name for cf in chosen_feats}, mods, 1, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or ""):
                 _record_feat(pinned_cls1, "Class (Level 1)")
             else:
                 _eq_local = locals().get("equipment_loadout")
@@ -4466,7 +4499,7 @@ class PF2eGenerator:
                 lvl1_feats = [
                     f for f in self.feats
                     if f.get("level") == 1 and _is_valid_class_feat(f) and _wep_feat_ok(f)
-                    and check_feat_prerequisites(f, skills_l1, {cf.name for cf in chosen_feats}, mods, 1, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set)
+                    and check_feat_prerequisites(f, skills_l1, {cf.name for cf in chosen_feats}, mods, 1, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or "")
                 ]
                 if lvl1_feats:
                     f1 = pick_weighted_feat(lvl1_feats, cls["name"], {f.name for f in chosen_feats}, skills_l1, mods, 1, subclass_name=sub_n_val, archetype_name=arch_n_val)
@@ -4654,7 +4687,7 @@ class PF2eGenerator:
                         b_feat
                         and b_target.lower() not in added_feat_names
                         and can_take_dedication(b_feat["name"], chosen_feats, owned_now)
-                        and check_feat_prerequisites(b_feat, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name="Wizard", languages=assigned_langs_set)
+                        and check_feat_prerequisites(b_feat, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name="Wizard", languages=assigned_langs_set, origin=char_origin or "")
                     ):
                         _record_feat(b_feat, f"Archetype (Wizard, Level {cur_lvl})")
                         took_arch_feat = True
@@ -4668,7 +4701,7 @@ class PF2eGenerator:
                 if not took_arch_feat and cur_lvl >= ded_lvl and ded_obj and cat_ded and ded_not_taken:
                     if (
                         can_take_dedication(ded_obj.get("name", ""), chosen_feats, owned_now)
-                        and check_feat_prerequisites(cat_ded, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set)
+                        and check_feat_prerequisites(cat_ded, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or "")
                     ):
                         chosen_feats.append(FeatSummary(
                             id=ded_obj["id"],
@@ -4747,7 +4780,7 @@ class PF2eGenerator:
                         f for f in raw_arch
                         if f["name"].lower() not in added_feat_names
                         and f.get("level", cur_lvl) <= cur_lvl
-                        and check_feat_prerequisites(f, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set)
+                        and check_feat_prerequisites(f, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or "")
                     ]
                     if valid_arch and random.random() < 0.6:
                         af = pick_weighted_feat(valid_arch, cls["name"], owned_now, cur_skills, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val) or random.choice(valid_arch)
@@ -4756,7 +4789,7 @@ class PF2eGenerator:
 
                 if not took_arch_feat:
                     pinned_cls = _pop_pinned("class", cur_lvl, traits_filter=cls_name_lower)
-                    if pinned_cls and _is_valid_class_feat(pinned_cls) and check_feat_prerequisites(pinned_cls, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set):
+                    if pinned_cls and _is_valid_class_feat(pinned_cls) and check_feat_prerequisites(pinned_cls, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or ""):
                         _record_feat(pinned_cls, f"Class (Level {cur_lvl})")
                     else:
                         owned_cls_bases = {_norm_feat_base(n) for n in added_feat_names}
@@ -4766,7 +4799,7 @@ class PF2eGenerator:
                             and _is_valid_class_feat(f)
                             and f["name"].lower() not in added_feat_names
                             and _norm_feat_base(f["name"]) not in owned_cls_bases
-                            and check_feat_prerequisites(f, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set)
+                            and check_feat_prerequisites(f, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or "")
                         ]
                         pref_pool = [f for f in cls_pool if f.get("level") in (cur_lvl - 2, cur_lvl)] or cls_pool
                         if pref_pool:
@@ -4777,7 +4810,7 @@ class PF2eGenerator:
             if cur_lvl in (3, 7):
                 owned_now = {f.name for f in chosen_feats}
                 pinned_gen = _pop_pinned("general", cur_lvl)
-                if pinned_gen and check_feat_prerequisites(pinned_gen, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set):
+                if pinned_gen and check_feat_prerequisites(pinned_gen, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or ""):
                     _record_feat(pinned_gen, f"General (Level {cur_lvl})", enrich=True)
                 else:
                     gf_pool = [
@@ -4785,7 +4818,7 @@ class PF2eGenerator:
                         if f.get("category") == "general"
                         and f.get("level", 1) <= cur_lvl
                         and f["name"].lower() not in added_feat_names
-                        and check_feat_prerequisites(f, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set)
+                        and check_feat_prerequisites(f, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or "")
                     ]
                     if gf_pool:
                         # Prefer Shield Block if Bastion archetype is planned
@@ -4799,7 +4832,7 @@ class PF2eGenerator:
                                 and f.get("level") == 1
                                 and bool(anc_traits_l1 & {t.lower() for t in f.get("traits", [])})
                                 and f["name"].lower() not in added_feat_names
-                                and check_feat_prerequisites(f, cur_skills, {cf.name for cf in chosen_feats}, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set)
+                                and check_feat_prerequisites(f, cur_skills, {cf.name for cf in chosen_feats}, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or "")
                             ]
                             if ap_pool:
                                 _record_feat(random.choice(ap_pool), "Ancestry (Ancestral Paragon)", at_lvl=cur_lvl)
@@ -4808,7 +4841,7 @@ class PF2eGenerator:
             if cur_lvl in (5, 9):
                 owned_now = {f.name for f in chosen_feats}
                 pinned_anc = _pop_pinned("ancestry", cur_lvl, traits_filter=anc_l1) or _pop_pinned("ancestry", cur_lvl)
-                if pinned_anc and check_feat_prerequisites(pinned_anc, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set):
+                if pinned_anc and check_feat_prerequisites(pinned_anc, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or ""):
                     _record_feat(pinned_anc, f"Ancestry (Level {cur_lvl})", at_lvl=cur_lvl)
                 else:
                     anc_pool = [
@@ -4817,7 +4850,7 @@ class PF2eGenerator:
                         and f.get("level", 1) <= cur_lvl
                         and bool(anc_traits_l1 & {t.lower() for t in f.get("traits", [])})
                         and f["name"].lower() not in added_feat_names
-                        and check_feat_prerequisites(f, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set)
+                        and check_feat_prerequisites(f, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or "")
                     ]
                     pref_anc = [f for f in anc_pool if f.get("level") == cur_lvl] or anc_pool
                     if pref_anc:
@@ -4828,7 +4861,7 @@ class PF2eGenerator:
                 cur_skills = _skill_ranks_at(cur_lvl)
                 owned_now = {f.name for f in chosen_feats}
                 pinned_sk = _pop_pinned("skill", cur_lvl)
-                if pinned_sk and check_feat_prerequisites(pinned_sk, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set):
+                if pinned_sk and check_feat_prerequisites(pinned_sk, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or ""):
                     _record_feat(pinned_sk, f"Skill (Level {cur_lvl})", enrich=True)
                 else:
                     owned_base_low = {n.split("(", 1)[0].strip().lower() for n in owned_now}
@@ -4841,7 +4874,7 @@ class PF2eGenerator:
                         and f["name"].lower() not in added_feat_names
                         and (f["name"].lower() == "additional lore" or f["name"].lower() not in owned_base_low)
                         and ("additional lore" not in f["name"].lower() or can_take_additional_lore(owned_now, cls["name"], arch_n_val))
-                        and check_feat_prerequisites(f, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set)
+                        and check_feat_prerequisites(f, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or "")
                     ]
                     if sk_pool:
                         bm_match = next((s for s in sk_pool if s["name"].lower() == "battle medicine"), None) if "medic" in arch_n.lower() else None
@@ -4879,7 +4912,7 @@ class PF2eGenerator:
                 continue
             final_skills_tmp = _skill_ranks_at(level)
             owned_tmp = {f.name for f in chosen_feats}
-            if not check_feat_prerequisites(pf, final_skills_tmp, owned_tmp, mods, level, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set):
+            if not check_feat_prerequisites(pf, final_skills_tmp, owned_tmp, mods, level, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or ""):
                 continue
             # Find last slot matching pf_cat at slot_lvl >= pf_lvl and replace it cleanly
             for idx in range(len(chosen_feats) - 1, -1, -1):
@@ -5092,6 +5125,7 @@ class PF2eGenerator:
             ancestry_description=clean_pf2e_text(anc.get("description", "")),
             heritage_name=heritage_data["name"],
             background_name=bg["name"],
+            char_origin=char_origin,
             background_description=clean_pf2e_text(bg.get("description", "")),
             cls=cls,
             subclass_data=subclass_data,
@@ -5415,10 +5449,12 @@ class PF2eGenerator:
                 for cf in (self.feats or [])
                 if isinstance(cf, dict) and cf.get("name")
             }
-            for _attempt in range(8):
+            for _attempt in range(12):
                 cand_arch = pick_archetype(cls["name"], _pre_sk_ranks, mods, self.feats, ancestry_name=anc.get("name"), heritage_name=current_char.get("heritage", ""))
                 if not cand_arch or not cand_arch.get("name"):
                     break
+                if cand_arch.get("is_class_archetype"):
+                    continue
                 ded_feat_name = f"{cand_arch['name']} Dedication"
                 ded_cat = _cat_by_low_pre.get(ded_feat_name.lower())
                 _pre_langs = set(current_char.get("languages") or ["Common"])
