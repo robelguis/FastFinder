@@ -2422,6 +2422,53 @@ def _infer_character_origin(
             return " ".join(m.group(1).split()).strip().title()
     return None
 
+def _apply_cultural_adaptability(
+    chosen_feats: list,
+    all_feats: list,
+    ancestries_map: dict,
+    base_ancestry_name: str,
+) -> None:
+    """Ensures Cultural Adaptability grants Adopted Ancestry for another ancestry + a L1 feat."""
+    has_ca = any("cultural adaptability" in (getattr(f, "name", "") or "").lower() for f in (chosen_feats or []))
+    if not has_ca:
+        return
+    base_low = (base_ancestry_name or "").strip().lower()
+    other_ancs = [
+        k.title() for k in (ancestries_map or {}).keys()
+        if k and k.strip().lower() != base_low and k.strip().lower() not in ("universal", "versatile")
+    ]
+    adopted_anc = random.choice(other_ancs) if other_ancs else "Human"
+    existing_names = {getattr(f, "name", "") for f in (chosen_feats or [])}
+    if not any("adopted ancestry" in (n or "").lower() for n in existing_names):
+        chosen_feats.append(FeatSummary(
+            id="feat-adopted-ancestry-ca",
+            name=f"Adopted Ancestry ({adopted_anc})",
+            category="General (Level 5)",
+            action_cost=None,
+            traits=["general"],
+            description=f"You adopt the {adopted_anc} ancestry via Cultural Adaptability and gain access to its ancestry feats.",
+        ))
+        existing_names.add(f"Adopted Ancestry ({adopted_anc})")
+    adopted_low = adopted_anc.lower()
+    l1_pool = [
+        f for f in (all_feats or [])
+        if isinstance(f, dict)
+        and (f.get("category") or "").lower() == "ancestry"
+        and int(f.get("target_level") or f.get("level") or 1) == 1
+        and adopted_low in [t.lower() for t in (f.get("traits") or [])]
+        and f.get("name") not in existing_names
+    ]
+    if l1_pool:
+        pick = random.choice(l1_pool)
+        chosen_feats.append(FeatSummary(
+            id=pick.get("id") or f"ca-{adopted_low}-l1",
+            name=pick["name"],
+            category=f"Ancestry ({adopted_anc} L1)",
+            action_cost=safe_action_cost(pick.get("action_cost")),
+            traits=pick.get("traits", [adopted_low]),
+            description=clean_pf2e_text(pick.get("description", "")),
+        ))
+
 def _normalize_sheet_spacing_and_rows(text: str) -> str:
     if not text:
         return ""
@@ -3255,6 +3302,17 @@ class PF2eGenerator:
         extra_partners = collected_partners[1:] if len(collected_partners) > 1 else []
 
         chosen_feats.extend(_extract_granted_feat_abilities(chosen_feats, getattr(self, "feats", None)))
+        _apply_cultural_adaptability(chosen_feats, getattr(self, "feats", None), getattr(self, "ancestries", None), anc_label)
+        _f_lows_now = {(getattr(cf, "name", "") or "").lower() for cf in chosen_feats}
+        if "familiar master dedication" in _f_lows_now and any("familiar" in n for n in _f_lows_now) and "enhanced familiar" not in _f_lows_now:
+            chosen_feats.append(FeatSummary(
+                id="feat-enhanced-familiar-fmd",
+                name="Enhanced Familiar",
+                category="Archetype (Familiar Master)",
+                action_cost=None,
+                traits=["archetype"],
+                description="Your familiar gains two additional familiar abilities each day (for a total of 4).",
+            ))
         if not char_origin:
             for cf in (chosen_feats or []):
                 cblob = f"{getattr(cf, 'name', '') or ''} {getattr(cf, 'description', '') or ''}".lower()

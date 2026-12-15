@@ -596,6 +596,12 @@ CLERIC_DOMAINS: Dict[str, Dict[str, Any]] = {
 }
 
 
+
+_AIR_SPELL_HINTS = (
+    "air", "wind", "gust", "breeze", "fly", "flight", "levitate",
+    "lightning", "thunder", "storm", "mist", "fog", "cloud", "feather", "tempest",
+)
+
 def resolve_spellcasting(
     class_name: str,
     attribute_mods: Dict[str, int],
