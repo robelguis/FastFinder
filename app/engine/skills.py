@@ -414,6 +414,11 @@ def resolve_character_skills(
             trained_skills.add("Nature")
         if "yaoguai historian" in _fn_low:
             trained_skills.add("Occultism")
+        _m_st = re.search(r"\bskill training\s*\(([^)]+)\)", _fn_low)
+        if _m_st:
+            _st_sk = _skill_lookup.get(_m_st.group(1).strip().lower())
+            if _st_sk:
+                trained_skills.add(_st_sk)
         _f_desc = (getattr(_feat, "description", None) or (_feat.get("description") if isinstance(_feat, dict) else "") or "")
         if not _f_desc:
             continue

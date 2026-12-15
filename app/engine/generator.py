@@ -1045,6 +1045,37 @@ def resolve_feat_subchoices(feat_name: str, existing_feat_names: set, active_dei
         avail_domains = [d for d in domain_pool if d not in taken_domains]
         return f"{feat_name} ({random.choice(avail_domains or domain_pool)})"
 
+    if "specialty crafting" in fn_lower:
+        specialties = [
+            "Alchemy", "Artistry", "Blacksmithing", "Bookmaking",
+            "Glassmaking", "Leatherworking", "Pottery", "Shipbuilding",
+            "Stonemasonry", "Tailoring", "Weaving", "Woodworking",
+        ]
+        ctx = (context_desc or "").lower()
+        if any(k in ctx for k in ("alchem", "elixir", "potion", "merabite", "golden road")):
+            return f"{feat_name} (Alchemy)"
+        taken_sp = {
+            fn.split("(", 1)[1].rstrip(")").strip().lower()
+            for fn in existing_feat_names
+            if "specialty crafting" in fn.lower() and "(" in fn and ")" in fn
+        }
+        avail_sp = [s for s in specialties if s.lower() not in taken_sp]
+        return f"{feat_name} ({random.choice(avail_sp or specialties)})"
+
+    if "skill training" in fn_lower:
+        trainable_skills = [
+            "Acrobatics", "Arcana", "Athletics", "Crafting", "Deception",
+            "Diplomacy", "Intimidation", "Medicine", "Nature", "Occultism",
+            "Performance", "Religion", "Society", "Stealth", "Survival", "Thievery",
+        ]
+        taken_sk = {
+            fn.split("(", 1)[1].rstrip(")").strip().lower()
+            for fn in existing_feat_names
+            if "skill training" in fn.lower() and "(" in fn and ")" in fn
+        }
+        avail_sk = [s for s in trainable_skills if s.lower() not in taken_sk]
+        return f"{feat_name} ({random.choice(avail_sk or trainable_skills)})"
+
     if "terrain stalker" in fn_lower:
         terrains = ["Rubble", "Snow", "Underbrush"]
         taken_t = {
@@ -2384,7 +2415,7 @@ def _infer_character_origin(
     blob = f"{concept_text or ''} {bg_desc} {bg_traits} {anc_traits} {heritage_name or ''}".lower()
     for pat in (
         r"\baccess\s+([a-z0-9'\- ]+?)\s+(?:ethnicity|nationality|origin)\b",
-        r"\b(tian xia|mwangi expanse|cheliax|chelaxian|uhlam|alijae|absalom|osirion|varisia|mwangi)\b",
+        r"\b(tian xia|mwangi expanse|cheliax|chelaxian|uhlam|alijae|absalom|osirion|varisia|mwangi|golden road|shining kingdoms|broken lands|merabite)\b",
     ):
         m = re.search(pat, blob)
         if m:

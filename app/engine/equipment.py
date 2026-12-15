@@ -849,7 +849,7 @@ def resolve_equipment(
                 else:
                     normalized_weps.append(w)
             raw_weps = normalized_weps
-        max_gp = 4.0 if lvl == 1 else float(wealth_cfg.get("lump_gp", 30))
+        max_gp = 2.0 if lvl == 1 else float(wealth_cfg.get("lump_gp", 30))
         spent_gp = 0.0
         affordable_weps = []
         for w in raw_weps:
