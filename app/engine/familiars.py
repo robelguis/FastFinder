@@ -288,6 +288,15 @@ def resolve_familiar(
             stage_label = "Patron Conduit" if is_witch_partner else ("Marine Bond" if aquatic_only else "Mystical Bond")
         sub_label = f"{species_label} Familiar"
 
+    witch_conduit_note = ""
+    if not is_pet and (class_name.lower() == "witch" or "witch" in str(archetype_name or "").lower()):
+        max_knife_rank = 1 + max(0, (level - 6) // 2) if level >= 8 else 1
+        witch_conduit_note = (
+            f" Witch Spell Conduit: Your familiar stores your learned Witch spells (up to Rank {max_knife_rank} "
+            f"eligible for Ceremonial Knife at level {level} during daily preparations)."
+        )
+    if witch_conduit_note:
+        secondary_text = f"{secondary_text}{witch_conduit_note}".strip()
     eff_perception = (3 + level) if is_pet else master_perception
     return PartnerCreatureData(
         name=f"{name} ({species_label})",

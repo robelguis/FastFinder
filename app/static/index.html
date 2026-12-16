@@ -4160,7 +4160,10 @@ function updateHeritageDropdown() {
           const dmg = cells[2] || '';
           const traits = cells[3] || '';
           const isRanged = /range|thrown|volley|reload/i.test(traits) || /bow|crossbow|sling|dart|javelin|pistol|musket|rifle/i.test(wName);
-          const line = `<div class="pp-strike-line"><strong>&#9670; ${escapeHtml(wName)}</strong> ${escapeHtml(atk)}${traits ? ` (${escapeHtml(traits)})` : ''}${dmg ? `, ${escapeHtml(dmg)}` : ''}</div>`;
+          const hasKnifeFeat = Array.isArray(data.feats) && data.feats.some(f => /ceremonial knife/i.test(typeof f === 'string' ? f : (f.name || '')));
+            const isKnifeWeapon = /dagger|knife|kukri|stiletto|athame|shiv/i.test(wName) || /knife/i.test(traits);
+            const knifeNote = (hasKnifeFeat && isKnifeWeapon) ? ` <span style="font-style:italic; color:#475569;">[Ceremonial Knife: 1/day ritual spell up to Rank ${Math.max(1, (parseInt(levelNum, 10) || 1) >= 8 ? 1 + Math.floor(((parseInt(levelNum, 10) || 1) - 6) / 2) : 1)}]</span>` : '';
+            const line = `<div class="pp-strike-line"><strong>&#9670; ${escapeHtml(wName)}</strong> ${escapeHtml(atk)}${traits ? ` (${escapeHtml(traits)})` : ''}${dmg ? `, ${escapeHtml(dmg)}` : ''}${knifeNote}</div>`;
           if (isRanged) rangedStrikes.push(line);
           else meleeStrikes.push(line);
         });
