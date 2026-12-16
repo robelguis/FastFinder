@@ -23,7 +23,7 @@
       justify-content: center;
       align-items: flex-start;
       gap: 1.5rem;
-      max-width: 1620px;
+      max-width: 1340px;
       margin: 0 auto;
     }
     .left-progression-rail {
@@ -65,30 +65,32 @@
       text-transform: uppercase;
     }
     .right-token-rail {
-      width: 245px;
-      flex-shrink: 0;
-      position: relative;
-      height: 540px;
-      margin-top: 0.25rem;
-      pointer-events: auto;
+      position: fixed;
+      top: 24px;
+      right: 18px;
+      width: 240px;
+      height: 520px;
+      pointer-events: none;
+      z-index: 15;
     }
     .right-token-rail .scattered-token {
       position: absolute;
-      width: var(--sz, 84px);
+      width: var(--sz, 78px);
       height: auto;
       left: var(--x, 0px);
-      top: calc(var(--ypct, 0) * (100% - var(--sz, 84px)));
+      top: calc(var(--ypct, 0) * (100% - var(--sz, 78px)));
       transform: rotate(var(--rot, 0deg));
-      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.65));
-      transition: transform 0.2s ease, filter 0.2s ease, z-index 0s;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.7));
+      transition: transform 0.2s ease, filter 0.2s ease;
+      pointer-events: auto;
       cursor: pointer;
     }
     .right-token-rail .scattered-token:hover {
       transform: rotate(0deg) scale(1.22);
-      filter: drop-shadow(0 0 14px rgba(245, 158, 11, 0.75));
-      z-index: 25;
+      filter: drop-shadow(0 0 14px rgba(245, 158, 11, 0.8));
+      z-index: 30;
     }
-    @media (max-width: 1480px) {
+    @media (max-width: 1520px) {
       .right-token-rail {
         display: none;
       }
@@ -1391,38 +1393,56 @@
         </div>
       </div>
     </div>
-    <aside class="right-token-rail" aria-label="Character Headshot Tokens">
-      <img src="/static/glow_characters/Merrson_token.png" alt="Merrson Brambletoes" title="Merrson Brambletoes" class="scattered-token" style="--x:18px; --ypct:0.0px; --sz:82px; --rot:-7deg;" />
-      <img src="/static/glow_characters/Rumble_token.png" alt="Rumble" title="Rumble" class="scattered-token" style="--x:136px; --ypct:0.0272px; --sz:84px; --rot:6deg;" />
-      <img src="/static/glow_characters/Alderstemsprout_token.png" alt="Alderstemsprout" title="Alderstemsprout" class="scattered-token" style="--x:6px; --ypct:0.1518px; --sz:80px; --rot:5deg;" />
-      <img src="/static/glow_characters/Bahamos_token.png" alt="Bahamos Hoard-Keeper" title="Bahamos Hoard-Keeper" class="scattered-token" style="--x:122px; --ypct:0.179px; --sz:86px; --rot:-6deg;" />
-      <img src="/static/glow_characters/Brenos_token.png" alt="Brenos Redwyne" title="Brenos Redwyne" class="scattered-token" style="--x:24px; --ypct:0.2996px; --sz:82px; --rot:-5deg;" />
-      <img src="/static/glow_characters/Cinder_token.png" alt="Cinder Pyreflight" title="Cinder Pyreflight" class="scattered-token" style="--x:140px; --ypct:0.3268px; --sz:84px; --rot:8deg;" />
-      <img src="/static/glow_characters/Clovberry_token.png" alt="Clovberryy Goodbarrel" title="Clovberryy Goodbarrel" class="scattered-token" style="--x:8px; --ypct:0.4436px; --sz:82px; --rot:6deg;" />
-      <img src="/static/glow_characters/Koris_token.png" alt="Koris Wind-Whisper" title="Koris Wind-Whisper" class="scattered-token" style="--x:126px; --ypct:0.4747px; --sz:84px; --rot:-7deg;" />
-      <img src="/static/glow_characters/Luclyn_token.png" alt="Luclyn Stormwatch" title="Luclyn Stormwatch" class="scattered-token" style="--x:22px; --ypct:0.5914px; --sz:84px; --rot:-4deg;" />
-      <img src="/static/glow_characters/Posip_token.png" alt="Posip Apple-Orchard" title="Posip Apple-Orchard" class="scattered-token" style="--x:138px; --ypct:0.6187px; --sz:82px; --rot:7deg;" />
-      <img src="/static/glow_characters/Puckiel_token.png" alt="Puckiel Star-Blossom" title="Puckiel Star-Blossom" class="scattered-token" style="--x:6px; --ypct:0.7354px; --sz:84px; --rot:5deg;" />
-      <img src="/static/glow_characters/Stump_token.png" alt="Stump Doghater" title="Stump Doghater" class="scattered-token" style="--x:124px; --ypct:0.7626px; --sz:82px; --rot:-6deg;" />
-      <img src="/static/glow_characters/Thokok_token.png" alt="Thokok Pack-Leader" title="Thokok Pack-Leader" class="scattered-token" style="--x:26px; --ypct:0.8794px; --sz:82px; --rot:-5deg;" />
-      <img src="/static/glow_characters/Vesperel_token.png" alt="Vesperel Sky-Ward" title="Vesperel Sky-Ward" class="scattered-token" style="--x:138px; --ypct:0.8988px; --sz:82px; --rot:6deg;" />
-      <img src="/static/glow_characters/Vorynoria_token.png" alt="Vorynoria Dragon-Heart" title="Vorynoria Dragon-Heart" class="scattered-token" style="--x:76px; --ypct:0.92px; --sz:86px; --rot:-3deg;" />
-    </aside>
   </div>
+
+  <aside class="right-token-rail" aria-label="Character Headshot Tokens">
+    <img src="/static/glow_characters/Merrson_token.png" alt="Merrson Brambletoes" title="Merrson Brambletoes" class="scattered-token" style="--x:14px; --ypct:0.0; --sz:76px; --rot:-7deg;" />
+    <img src="/static/glow_characters/Rumble_token.png" alt="Rumble" title="Rumble" class="scattered-token" style="--x:132px; --ypct:0.03; --sz:78px; --rot:6deg;" />
+    <img src="/static/glow_characters/Alderstemsprout_token.png" alt="Alderstemsprout" title="Alderstemsprout" class="scattered-token" style="--x:4px; --ypct:0.14; --sz:74px; --rot:5deg;" />
+    <img src="/static/glow_characters/Bahamos_token.png" alt="Bahamos Hoard-Keeper" title="Bahamos Hoard-Keeper" class="scattered-token" style="--x:120px; --ypct:0.17; --sz:80px; --rot:-6deg;" />
+    <img src="/static/glow_characters/Brenos_token.png" alt="Brenos Redwyne" title="Brenos Redwyne" class="scattered-token" style="--x:20px; --ypct:0.28; --sz:76px; --rot:-5deg;" />
+    <img src="/static/glow_characters/Cinder_token.png" alt="Cinder Pyreflight" title="Cinder Pyreflight" class="scattered-token" style="--x:136px; --ypct:0.31; --sz:78px; --rot:8deg;" />
+    <img src="/static/glow_characters/Clovberry_token.png" alt="Clovberryy Goodbarrel" title="Clovberryy Goodbarrel" class="scattered-token" style="--x:6px; --ypct:0.42; --sz:76px; --rot:6deg;" />
+    <img src="/static/glow_characters/Koris_token.png" alt="Koris Wind-Whisper" title="Koris Wind-Whisper" class="scattered-token" style="--x:124px; --ypct:0.45; --sz:78px; --rot:-7deg;" />
+    <img src="/static/glow_characters/Luclyn_token.png" alt="Luclyn Stormwatch" title="Luclyn Stormwatch" class="scattered-token" style="--x:18px; --ypct:0.56; --sz:78px; --rot:-4deg;" />
+    <img src="/static/glow_characters/Posip_token.png" alt="Posip Apple-Orchard" title="Posip Apple-Orchard" class="scattered-token" style="--x:134px; --ypct:0.59; --sz:76px; --rot:7deg;" />
+    <img src="/static/glow_characters/Puckiel_token.png" alt="Puckiel Star-Blossom" title="Puckiel Star-Blossom" class="scattered-token" style="--x:4px; --ypct:0.7; --sz:78px; --rot:5deg;" />
+    <img src="/static/glow_characters/Stump_token.png" alt="Stump Doghater" title="Stump Doghater" class="scattered-token" style="--x:122px; --ypct:0.73; --sz:76px; --rot:-6deg;" />
+    <img src="/static/glow_characters/Thokok_token.png" alt="Thokok Pack-Leader" title="Thokok Pack-Leader" class="scattered-token" style="--x:22px; --ypct:0.84; --sz:76px; --rot:-5deg;" />
+    <img src="/static/glow_characters/Vesperel_token.png" alt="Vesperel Sky-Ward" title="Vesperel Sky-Ward" class="scattered-token" style="--x:134px; --ypct:0.87; --sz:76px; --rot:6deg;" />
+    <img src="/static/glow_characters/Vorynoria_token.png" alt="Vorynoria Dragon-Heart" title="Vorynoria Dragon-Heart" class="scattered-token" style="--x:74px; --ypct:0.98; --sz:80px; --rot:-3deg;" />
+  </aside>
 
   <div class="paizo-pregen-print-root" id="paizoPregenPrintRoot" aria-hidden="true"></div>
 
   <script>
-    function syncRightTokenRailHeight() {
+
+    function syncRightTokenRailMargin() {
       const header = document.querySelector('header.hero-header');
       const controls = document.querySelector('.controls-wrapper');
+      const container = document.querySelector('.container');
       const rail = document.querySelector('.right-token-rail');
-      if (!header || !controls || !rail) return;
-      const totalH = (controls.offsetTop + controls.offsetHeight) - header.offsetTop;
-      if (totalH > 200) rail.style.height = totalH + 'px';
+      if (!header || !controls || !container || !rail) return;
+
+      const hRect = header.getBoundingClientRect();
+      const cRect = controls.getBoundingClientRect();
+      const kRect = container.getBoundingClientRect();
+
+      const topPx = Math.max(12, Math.round(hRect.top));
+      const bottomPx = Math.round(cRect.bottom);
+      const heightPx = Math.max(240, bottomPx - topPx);
+      const railWidth = 240;
+      const desiredLeft = Math.round(kRect.right + 18);
+      const maxLeft = window.innerWidth - railWidth - 12;
+
+      rail.style.top = topPx + 'px';
+      rail.style.height = heightPx + 'px';
+      rail.style.left = Math.min(desiredLeft, maxLeft) + 'px';
+      rail.style.right = 'auto';
     }
-    window.addEventListener('load', syncRightTokenRailHeight);
-    window.addEventListener('resize', syncRightTokenRailHeight);
+    window.addEventListener('load', syncRightTokenRailMargin);
+    window.addEventListener('resize', syncRightTokenRailMargin);
+    window.addEventListener('scroll', syncRightTokenRailMargin, { passive: true });
 
     let currentCharacterData = null;
     // Complete mapping of all official compendium ancestries to their official heritages
