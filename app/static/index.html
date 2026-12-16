@@ -4218,7 +4218,7 @@ function updateHeritageDropdown() {
         const cleaned = cleanRulesText(raw).replace(/\s*\([^()]{25,}\)/g, '').replace(/\s+/g, ' ').trim();
         const shortName = cleaned.split(/\.\s+(?:Activate|This\s+|A\s+creature|You\s+)/i)[0].trim();
         return shortName || cleaned;
-      }).filter(Boolean);.filter(item => !bareRuneNames.has(String(item).replace(/^[•*\s]+/, '').trim().toLowerCase()))
+      }).filter(Boolean).filter(item => !bareRuneNames.has(String(item).replace(/^[•*\s]+/, '').trim().toLowerCase()));
       const stowedList = stowedEntries;
       const stowedPrintHtml = stowedEntries.length
         ? stowedEntries.map(item => `<div style="margin-bottom:2px;">&bull; ${escapeHtml(item)}</div>`).join('')
