@@ -18,7 +18,69 @@
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); padding: 1.5rem 1rem; }
-    .container { max-width: 1040px; margin: 0 auto; }
+    .page-shell {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 1.75rem;
+      max-width: 1340px;
+      margin: 0 auto;
+    }
+    .left-progression-rail {
+      width: 210px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 3.5rem;
+      padding-top: 0.5rem;
+    }
+    .progression-char-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.55rem;
+      width: 100%;
+    }
+    .progression-char-img {
+      width: 100%;
+      max-width: 205px;
+      height: auto;
+      display: block;
+      object-fit: contain;
+      filter: drop-shadow(0 0 12px rgba(217, 119, 6, 0.42)) drop-shadow(0 6px 16px rgba(0, 0, 0, 0.65));
+    }
+    .progression-level-badge {
+      display: inline-block;
+      padding: 0.22rem 0.75rem;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.92);
+      border: 1px solid rgba(245, 158, 11, 0.65);
+      box-shadow: 0 0 10px rgba(217, 119, 6, 0.35);
+      color: #fbbf24;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .container { flex: 1; max-width: 1040px; min-width: 0; margin: 0; }
+    @media (max-width: 1280px) {
+      .left-progression-rail {
+        display: none;
+      }
+      .container {
+        margin: 0 auto;
+      }
+    }
+    @media print {
+      .left-progression-rail {
+        display: none !important;
+      }
+      .page-shell {
+        display: block;
+      }
+    }
 
     header.hero-header {
       background: var(--bg, #0b1120);
@@ -824,7 +886,34 @@
   </style>
 </head>
 <body>
-  <div class="container">
+  <div class="page-shell">
+    <aside class="left-progression-rail" aria-label="Character Level Progression">
+      <div class="progression-char-card">
+        <img
+          src="/static/glow_characters/1.png"
+          alt="Level 1 Pearl Dragonet Bard"
+          class="progression-char-img"
+        />
+        <span class="progression-level-badge">Level 1</span>
+      </div>
+      <div class="progression-char-card">
+        <img
+          src="/static/glow_characters/10.png"
+          alt="Level 10 Pearl Dragonet Bard"
+          class="progression-char-img"
+        />
+        <span class="progression-level-badge">Level 10</span>
+      </div>
+      <div class="progression-char-card">
+        <img
+          src="/static/glow_characters/20.png"
+          alt="Level 20 Pearl Dragonet Bard"
+          class="progression-char-img"
+        />
+        <span class="progression-level-badge">Level 20</span>
+      </div>
+    </aside>
+    <div class="container">
     <header class="hero-header">
       <img
         src="/static/glow_characters/4_member_glow.png"
@@ -4549,5 +4638,6 @@ function resolveShieldIcon(rawName) {
 // --- END SHIELD ICON RESOLVER ---
 
 </script>
+  </div>
 </body>
 </html>
