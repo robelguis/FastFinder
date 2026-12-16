@@ -23,7 +23,7 @@
       justify-content: center;
       align-items: flex-start;
       gap: 1.5rem;
-      max-width: 1340px;
+      max-width: 1560px;
       margin: 0 auto;
     }
     .left-progression-rail {
@@ -65,16 +65,15 @@
       text-transform: uppercase;
     }
     .right-token-rail {
-      position: fixed;
-      top: 24px;
-      left: 1290px;
-      width: 150px;
+      width: 170px;
+      flex-shrink: 0;
+      position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 14px;
+      padding-top: 0.25rem;
       pointer-events: none;
-      z-index: 15;
     }
     .right-token-rail .scattered-token {
       position: relative;
@@ -1395,9 +1394,7 @@
         </div>
       </div>
     </div>
-  </div>
-
-  <aside class="right-token-rail" aria-label="Character Headshot Tokens">
+    <aside class="right-token-rail" aria-label="Character Headshot Tokens">
     <img src="/static/glow_characters/Merrson_token.png" alt="Merrson Brambletoes" title="Merrson Brambletoes" class="scattered-token" style="--dx:-12px; --sz:78px; --rot:-7deg;" />
     <img src="/static/glow_characters/Rumble_token.png" alt="Rumble" title="Rumble" class="scattered-token" style="--dx:14px; --sz:80px; --rot:6deg;" />
     <img src="/static/glow_characters/Alderstemsprout_token.png" alt="Alderstemsprout" title="Alderstemsprout" class="scattered-token" style="--dx:-16px; --sz:76px; --rot:5deg;" />
@@ -1414,34 +1411,13 @@
     <img src="/static/glow_characters/Vesperel_token.png" alt="Vesperel Sky-Ward" title="Vesperel Sky-Ward" class="scattered-token" style="--dx:15px; --sz:78px; --rot:6deg;" />
     <img src="/static/glow_characters/Vorynoria_token.png" alt="Vorynoria Dragon-Heart" title="Vorynoria Dragon-Heart" class="scattered-token" style="--dx:0px; --sz:82px; --rot:-3deg;" />
   </aside>
+  </div>
 
   <div class="paizo-pregen-print-root" id="paizoPregenPrintRoot" aria-hidden="true"></div>
 
   <script>
 
-    function syncRightTokenRailMargin() {
-      const header = document.querySelector('header.hero-header');
-      const container = document.querySelector('.container');
-      const rail = document.querySelector('.right-token-rail');
-      if (!header || !container || !rail) return;
-
-      const hRect = header.getBoundingClientRect();
-      const kRect = container.getBoundingClientRect();
-
-      const topPx = Math.max(12, Math.round(hRect.top));
-      const railWidth = 150;
-      const desiredLeft = Math.round(kRect.right + 22);
-      const maxLeft = window.innerWidth - railWidth - 12;
-
-      rail.style.top = topPx + 'px';
-      rail.style.left = Math.min(desiredLeft, maxLeft) + 'px';
-      rail.style.right = 'auto';
-    }
-    window.addEventListener('load', syncRightTokenRailMargin);
-    window.addEventListener('resize', syncRightTokenRailMargin);
-    window.addEventListener('scroll', syncRightTokenRailMargin, { passive: true });
-
-    let currentCharacterData = null;
+let currentCharacterData = null;
     // Complete mapping of all official compendium ancestries to their official heritages
 const ancestryHeritagesMap = {
     "human": ["Versatile Human", "Skilled Human", "Half-Elf (Aiuvarin)", "Half-Orc (Dromaar)", "Wintertouched Human"],
