@@ -2042,7 +2042,8 @@ def enforce_weapon_loadout(
     natural_strikes = [s for s in existing_strikes if not _is_bespoke_strike(s) and _is_natural_strike(s)]
     non_natural_strikes = [s for s in existing_strikes if not _is_bespoke_strike(s) and not _is_natural_strike(s)]
 
-    if not strict_only_weapon:
+    _cls_fav_eligible = (cls_name or "").strip().lower() in ("cleric", "champion", "avenger") or not non_natural_strikes
+    if not strict_only_weapon and _cls_fav_eligible:
         favored_name = (getattr(deity_summary, "favored_weapon", None) or "").strip()
         unarmed_favored = {"fist", "fists", "claw", "claws", "jaws", "bite", "horn", "horns", "unarmed"}
         cls_low_guard = (cls_name or "").strip().lower()
@@ -3656,6 +3657,16 @@ class PF2eGenerator:
                     f_item.description = f"{f_desc_cur} {bonus_note}".strip()
 
         _fin_cls_name = cls.get("name") if isinstance(cls, dict) else getattr(cls, "name", None)
+        _loadout_weapon_names = []
+        if equipment_loadout is not None:
+            for _w in (getattr(equipment_loadout, "weapons", None) or []):
+                _wn = getattr(_w, "name", None) or (_w.get("name") if isinstance(_w, dict) else str(_w or ""))
+                if _wn:
+                    _loadout_weapon_names.append(str(_wn).strip())
+            for _st in (getattr(equipment_loadout, "strikes", None) or []):
+                _sn = getattr(_st, "name", None) or (_st.get("name") if isinstance(_st, dict) else str(_st or ""))
+                if _sn:
+                    _loadout_weapon_names.append(str(_sn).strip())
         _fin_deity_raw = select_deity(
             deity_name=deity_name,
             class_name=_fin_cls_name,
@@ -3664,6 +3675,9 @@ class PF2eGenerator:
             subclass_name=sub_name,
             domain_name=domain_name,
             concept_text=concept_text,
+            heritage_name=heritage_name,
+            origin_name=char_origin,
+            weapon_names=_loadout_weapon_names,
         )
         deity_summary = _build_deity_summary(_fin_deity_raw, chosen_feats)
         if deity_summary and domain_name and domain_name.strip().lower() not in ("", "any", "any domain", "none"):

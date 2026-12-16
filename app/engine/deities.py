@@ -313,6 +313,9 @@ def select_deity(
     subclass_name: Optional[str] = None,
     domain_name: Optional[str] = None,
     concept_text: Optional[str] = None,
+    heritage_name: Optional[str] = None,
+    origin_name: Optional[str] = None,
+    weapon_names: Optional[List[str]] = None,
 ) -> Optional[Dict[str, Any]]:
     if deity_name and deity_name.strip().lower() not in ("", "any", "any deity", "none"):
         explicit = get_deity(deity_name)
@@ -331,7 +334,10 @@ def select_deity(
     sub_low = (subclass_name or "").strip().lower()
     bg_low = (background_name or "").strip().lower()
     anc_low = (ancestry_name or "").strip().lower()
+    her_low = (heritage_name or "").strip().lower()
+    orig_low = (origin_name or "").strip().lower()
     concept_low = (concept_text or "").strip().lower()
+    loadout_weps_low = [str(w).strip().lower() for w in (weapon_names or []) if str(w or "").strip()]
 
     domain_hints = set(_CLASS_DOMAIN_HINTS.get(cls_low, []))
     for kw, doms in (
@@ -410,7 +416,7 @@ def select_deity(
             alt_matches = len(alt_low & domain_hints)
             score += prim_matches * 7.0 + alt_matches * 3.5
 
-        # Favored weapon alignment with concept text & class weapon proficiency fit
+        # Favored weapon alignment with chosen weapon loadout, concept text, & class weapon proficiency fit
         fav_wep = str(d.get("favored_weapon") or "").strip().lower()
         eff_concept = re.sub(r"\b(?:giant|great|huge|massive)\s+hammer\b", "maul", concept_low) if concept_low else ""
         norm_concept = re.sub(r"[\s\-]+", "", eff_concept) if eff_concept else ""
@@ -418,8 +424,16 @@ def select_deity(
         explicit_wep_match = bool(
             fav_wep and eff_concept and (fav_wep in eff_concept or (len(norm_wep) >= 4 and norm_wep in norm_concept))
         )
+        loadout_wep_match = bool(
+            fav_wep and any(
+                fav_wep in lw or lw in fav_wep or (len(norm_wep) >= 4 and norm_wep in re.sub(r"[\s\-]+", "", lw))
+                for lw in loadout_weps_low
+            )
+        )
         if explicit_wep_match:
             score += 65.0
+        elif loadout_wep_match:
+            score += 38.0
         elif cls_low == "monk" and fav_wep:
             simple_or_unarmed = {
                 "club", "dagger", "gauntlet", "heavy crossbow", "light mace",
@@ -434,7 +448,7 @@ def select_deity(
         # Background / concept keyword overlap with deity name, skills, or description
         desc_low = str(d.get("description") or "").lower()
         skills_low = {str(s).lower() for s in (d.get("skills") or []) if s}
-        for token in set(f"{bg_low} {sub_low} {concept_low}".split()):
+        for token in set(f"{anc_low} {her_low} {orig_low} {bg_low} {cls_low} {sub_low} {concept_low}".replace("(", " ").replace(")", " ").split()):
             if len(token) < 4 or token in {"with", "from", "into", "that", "this", "your", "have"}:
                 continue
             if token in skills_low:
