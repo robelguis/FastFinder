@@ -245,6 +245,15 @@ def resolve_familiar(
             if "Climber" not in abilities:
                 abilities.insert(0, "Climber")
             cfg["innate_abilities"] = abilities
+        if any(w in desc_low for w in ("amphibious", "swim", "swimming")):
+            cfg = dict(cfg)
+            if "swim" not in str(cfg.get("speed") or "").lower():
+                cfg["speed"] = f"{cfg.get('speed', '25 ft')}, swim 25 ft"
+            abilities = list(cfg.get("innate_abilities") or [])
+            if "Amphibious" not in abilities:
+                abilities.append("Amphibious")
+            cfg["innate_abilities"] = abilities
+            cfg["aquatic"] = True
 
     # Remaster rules: HP = 5 * Master Level
     hp = 5 * level
@@ -273,8 +282,21 @@ def resolve_familiar(
             )
         ] or list(FAMILIAR_ABILITIES_POOL)
         ability_count = 1 if is_undead_mode else min(2, len(filtered_pool))
-        chosen_pool_abilities = random.sample(filtered_pool, ability_count)
+        requested_abilities = []
+        if description_text:
+            desc_l = description_text.lower()
+            for a in filtered_pool:
+                a_name = str(a.get("name") or "")
+                if a_name and a_name.lower() in desc_l and a not in requested_abilities:
+                    requested_abilities.append(a)
+        chosen_pool_abilities = list(requested_abilities[:ability_count])
+        if len(chosen_pool_abilities) < ability_count:
+            remaining = [a for a in filtered_pool if a not in chosen_pool_abilities]
+            if remaining:
+                chosen_pool_abilities.extend(random.sample(remaining, min(ability_count - len(chosen_pool_abilities), len(remaining))))
         base_innate = list(cfg["innate_abilities"])[:1] if is_undead_mode else list(cfg["innate_abilities"])
+        if description_text and "darkvision" in description_text.lower() and "Darkvision" not in base_innate:
+            base_innate.append("Darkvision")
         ability_tags = base_innate + [a["name"] for a in chosen_pool_abilities]
         ability_summary = ", ".join(ability_tags)
         if is_undead_mode:

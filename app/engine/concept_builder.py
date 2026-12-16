@@ -488,6 +488,22 @@ USER CONCEPT: "{concept_text}"
                 words[0] = "School"
                 spec.subclass = " ".join(words)
 
+        # 2a-2. Deterministic Witch patron extraction
+        if (spec.character_class or "").lower() == "witch" and not spec.subclass:
+            patron_patterns = [
+                (r"\bcurse\s+patron\b|\bpatron\s+of\s+the\s+curse\b|\bcurse\b", "Curse"),
+                (r"\bwild\s+patron\b|\bpatron\s+of\s+the\s+wild\b", "Wild"),
+                (r"\bfaith\s+patron\b|\bpatron\s+of\s+faith\b", "Faith"),
+                (r"\bspinner\s+of\s+threads\b", "Spinner of Threads"),
+                (r"\bresentment\s+patron\b|\bpatron\s+of\s+resentment\b", "Resentment"),
+                (r"\bsilence\s+patron\b|\bpatron\s+of\s+silence\b", "Silence"),
+                (r"\bwhispering\s+patron\b|\bpatron\s+of\s+whispering\b", "Whispering"),
+            ]
+            for pat, patron_name in patron_patterns:
+                if re.search(pat, text_lower):
+                    spec.subclass = patron_name
+                    break
+
         # 2b. Deterministic Champion cause extraction so holy/redeemer/etc. never fall back randomly
         if (spec.character_class or "").lower() == "champion" and not spec.subclass:
             cause_patterns = [
