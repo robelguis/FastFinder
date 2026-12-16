@@ -4076,7 +4076,16 @@ function updateHeritageDropdown() {
       };
       const cleanRulesText = (raw) => {
         let s = String(raw || '')
-          .replace(/@UUID\[[^\]]*\.([^.\]]+)\]/g, '$1').replace(/@UUID\[[^\]]*\]?/g, '')
+          .replace(/@UUID\[[^\]]*\.([^.\]]+)\]/g, '$1')
+            .replace(/@(?:UUID|Compendium)\[[^\]]*\]?/g, '')
+            .replace(/@Damage\s*\[([^\]\[]+)(?:\[([^\]]+)\])?\]/gi, (_, dice, dtype) => dtype ? `${dice} ${dtype}` : dice)
+            .replace(/@Template\s*\[([^\]]+)\]/gi, (_, inner) => {
+              const dist = inner.match(/distance\s*:\s*(\d+)/i);
+              const shape = inner.trim().split(/\s+/)[0] || 'area';
+              return dist ? `${dist[1]}-foot ${shape}` : shape;
+            })
+            .replace(/@(?:Check|Condition|Localize)\s*\[([^\]|]+)(?:\|[^\]]*)?\]/gi, '$1')
+            .replace(/@[A-Za-z]+\b/g, '')
             .replace(/\u03a7/g, 'X')
           .replace(/\$([^$]+)\$/g, '$1')
           .replace(/\$/g, '')
@@ -4208,7 +4217,7 @@ function updateHeritageDropdown() {
       });
 
       const bareRuneNames = new Set([
-          'conducting', 'ghost touch', 'flaming', 'shock', 'frost',
+          'conducting', 'assisting', 'ghost touch', 'flaming', 'shock', 'frost',
           'corrosive', 'thundering', 'returning', 'keen', 'hopeful', 'shifting'
         ]);
         const stowedEntries = (Array.isArray(eq.gear) ? eq.gear : []).map(g => {
@@ -4220,7 +4229,7 @@ function updateHeritageDropdown() {
         return shortName || cleaned;
       }).filter(Boolean).filter(item => !bareRuneNames.has(String(item).replace(/^[•*\s]+/, '').trim().toLowerCase()));
       const stowedList = stowedEntries;
-      const stowedPrintHtml = stowedEntries.length
+      let stowedPrintHtml = stowedEntries.length
         ? stowedEntries.map(item => `<div style="margin-bottom:2px;">&bull; ${escapeHtml(item)}</div>`).join('')
         : '&mdash;';
 
@@ -4451,6 +4460,7 @@ function updateHeritageDropdown() {
         }
         if (hasSnareCrafting && !/alarm snare|caltrop snare|hampering snare|spike snare/i.test(stowedEntries.join(' '))) {
           stowedEntries.push('Snare Formula Book (4 Common 1st-Level Snares: Alarm Snare, Caltrop Snare, Hampering Snare, Spike Snare)');
+          stowedPrintHtml = stowedEntries.map(item => `<div style="margin-bottom:2px;">&bull; ${escapeHtml(item)}</div>`).join('');
         }
       const extraActionsHtml = (actionsText || reactionsText)
         ? `<div class="pp-sec-hdr">Actions &amp; Reactions</div>
