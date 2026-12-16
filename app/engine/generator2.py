@@ -1138,6 +1138,20 @@ def _ancestry_feat_traits(ancestry_name: str, heritage_name: str = "") -> set[st
     return traits
 
 
+def _resolve_ancestry_base_speed(anc: dict, heritage_name: str = "") -> int:
+    raw_speed = int(anc.get("speed", 25) or 25)
+    anc_low = str(anc.get("name") or "").strip().lower()
+    her_low = str(heritage_name or "").strip().lower()
+    if "awakened animal" in anc_low or raw_speed < 15:
+        if "running animal" in her_low:
+            return 30
+        if any(h in her_low for h in ("flying animal", "climbing animal", "swimming animal")):
+            return 20
+        if "awakened animal" in anc_low:
+            return 20
+    return raw_speed
+
+
 class PF2eGenerator:
     def __init__(self) -> None:
         self.ancestries = {a["name"].lower(): a for a in load_data("ancestries.json")}
@@ -2897,7 +2911,7 @@ class PF2eGenerator:
             archetype_name=(clean_arch_input or (archetype_data["name"] if archetype_data else None)) if level >= 2 else None,
             archetype_description=clean_pf2e_text(archetype_data.get("level_2_dedication", {}).get("description", "")) if archetype_data else None,
             size=anc.get("size", "med"),
-            speed=anc.get("speed", 25) + bonus_speed,
+            speed=_resolve_ancestry_base_speed(anc, heritage_name) + bonus_speed,
             mods=mods,
             calculated_ac=calculated_ac,
             shield_bonus=shield_bonus,
@@ -3749,7 +3763,7 @@ class PF2eGenerator:
                 clean_pf2e_text(archetype_data.get("level_2_dedication", {}).get("description", "")) if archetype_data else None
             ),
             size=anc.get("size", current_char.get("size", "med")),
-            speed=anc.get("speed", current_char.get("speed", 25)),
+            speed=_resolve_ancestry_base_speed(anc, current_char.get("heritage", "")),
             mods=mods,
             calculated_ac=calculated_ac,
             shield_bonus=shield_bonus,
