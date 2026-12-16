@@ -4076,7 +4076,8 @@ function updateHeritageDropdown() {
       };
       const cleanRulesText = (raw) => {
         let s = String(raw || '')
-          .replace(/\u03a7/g, 'X')
+          .replace(/@UUID\[[^\]]*\.([^.\]]+)\]/g, '$1').replace(/@UUID\[[^\]]*\]?/g, '')
+            .replace(/\u03a7/g, 'X')
           .replace(/\$([^$]+)\$/g, '$1')
           .replace(/\$/g, '')
           .replace(/\bActivate\s+f\s+Interact\b/gi, 'Activate (Interact)')
@@ -4119,6 +4120,13 @@ function updateHeritageDropdown() {
       const levelNum = String(data.level || txt('sheetLevel', '1'));
       const ancFull = txt('sheetAncestry', data.heritage ? `${data.ancestry || 'Human'} (${data.heritage})` : (data.ancestry || 'Human')).replace(/\u03a7/g, 'X').toUpperCase();
       const bgVal = txt('sheetBackground', data.background || '—').toUpperCase();
+        const archVal = String(data.archetype || txt('archetypeBoxTitle', '') || '').replace(/^Archetype\s*\/\s*Dedication\s*/i, '').trim();
+        const moveLandVal = txt('moveLand', speedVal);
+        const moveFlyVal = txt('moveFly', '0 ft');
+        const moveSwimVal = txt('moveSwim', '0 ft');
+        const moveClimbVal = txt('moveClimb', '0 ft');
+        const moveBurrowVal = txt('moveBurrow', '0 ft');
+        const fullSpeedDisplay = `${speedVal} (Land ${moveLandVal}, Fly ${moveFlyVal}, Swim ${moveSwimVal}, Climb ${moveClimbVal}, Burrow ${moveBurrowVal})`;
 
       const traitEls = Array.from(document.querySelectorAll('#sheetAncestryTraits span'));
       const traitsList = traitEls.length
@@ -4196,14 +4204,18 @@ function updateHeritageDropdown() {
         if (cname) wornList.push(`${cname}${qty}`);
       });
 
-      const stowedEntries = (Array.isArray(eq.gear) ? eq.gear : []).map(g => {
+      const bareRuneNames = new Set([
+          'conducting', 'ghost touch', 'flaming', 'shock', 'frost',
+          'corrosive', 'thundering', 'returning', 'keen', 'hopeful', 'shifting'
+        ]);
+        const stowedEntries = (Array.isArray(eq.gear) ? eq.gear : []).map(g => {
         const raw = typeof g === 'string'
           ? g
           : `${g.name || g.item || ''}${(g.quantity && g.quantity > 1) ? ` (${g.quantity})` : ''}`;
         const cleaned = cleanRulesText(raw).replace(/\s*\([^()]{25,}\)/g, '').replace(/\s+/g, ' ').trim();
         const shortName = cleaned.split(/\.\s+(?:Activate|This\s+|A\s+creature|You\s+)/i)[0].trim();
         return shortName || cleaned;
-      }).filter(Boolean);
+      }).filter(Boolean);.filter(item => !bareRuneNames.has(String(item).replace(/^[•*\s]+/, '').trim().toLowerCase()))
       const stowedList = stowedEntries;
       const stowedPrintHtml = stowedEntries.length
         ? stowedEntries.map(item => `<div style="margin-bottom:2px;">&bull; ${escapeHtml(item)}</div>`).join('')
@@ -4426,8 +4438,17 @@ function updateHeritageDropdown() {
         }
       }
 
-      const actionsText = txt('actionsContainer', '');
-      const reactionsText = txt('reactionsContainer', '');
+      const hasLivingVessel = /living vessel/i.test(archVal) || feats.some(f => /living vessel/i.test(typeof f === 'string' ? f : (f.name || '')));
+        const hasSnareCrafting = feats.some(f => /snare crafting/i.test(typeof f === 'string' ? f : (f.name || '')));
+        const actionsText = txt('actionsContainer', '');
+        let reactionsText = txt('reactionsContainer', '');
+        if (hasLivingVessel && !/entity.?s resurgence/i.test(reactionsText)) {
+          const resurgenceNote = "Entity's Resurgence (Reaction): Trigger You would be reduced to 0 Hit Points but not immediately killed. Unleash your entity in lieu of falling Unconscious, risking letting it enact its will.";
+          reactionsText = reactionsText ? `${reactionsText} | ${resurgenceNote}` : resurgenceNote;
+        }
+        if (hasSnareCrafting && !/alarm snare|caltrop snare|hampering snare|spike snare/i.test(stowedEntries.join(' '))) {
+          stowedEntries.push('Snare Formula Book (4 Common 1st-Level Snares: Alarm Snare, Caltrop Snare, Hampering Snare, Spike Snare)');
+        }
       const extraActionsHtml = (actionsText || reactionsText)
         ? `<div class="pp-sec-hdr">Actions &amp; Reactions</div>
            ${actionsText ? `<div class="pp-glossary-entry"><strong>Actions:</strong> ${escapeHtml(cleanRulesText(actionsText))}</div>` : ''}
@@ -4505,7 +4526,8 @@ function updateHeritageDropdown() {
               <div class="pp-meta-grid">
                 <div class="pp-meta-cell"><span class="pp-meta-lbl">Ancestry</span><span class="pp-meta-val">${escapeHtml(ancFull)}</span></div>
                 <div class="pp-meta-cell"><span class="pp-meta-lbl">Background</span><span class="pp-meta-val">${escapeHtml(bgVal)}</span></div>
-                <div class="pp-meta-cell"><span class="pp-meta-lbl">Speed</span><span class="pp-meta-val">${escapeHtml(speedVal)}</span></div>
+                  ${archVal ? `<div class="pp-meta-cell"><span class="pp-meta-lbl">Archetype</span><span class="pp-meta-val">${escapeHtml(archVal.toUpperCase())}</span></div>` : ''}
+                  <div class="pp-meta-cell"><span class="pp-meta-lbl">Speed</span><span class="pp-meta-val">${escapeHtml(fullSpeedDisplay)}</span></div>
                 <div class="pp-meta-cell"><span class="pp-meta-lbl">Perception</span><span class="pp-meta-val">${escapeHtml(percVal)}</span></div>
                 <div class="pp-meta-cell"><span class="pp-meta-lbl">Languages</span><span class="pp-meta-val">${escapeHtml(langs)}</span></div>
                 <div class="pp-meta-cell"><span class="pp-meta-lbl">Class DC</span><span class="pp-meta-val">${escapeHtml(String(classDc))}</span></div>
