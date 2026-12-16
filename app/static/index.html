@@ -1725,7 +1725,29 @@ function updateHeritageDropdown() {
       return cleaned.startsWith("+") || cleaned.startsWith("-") ? cleaned : `+${cleaned}`;
     }
 
-    function renderSpellList(containerId, spells) {
+function formatFoundryRulesText(raw) {
+      let s = String(raw ?? '')
+        .replace(/@UUID\[[^\]]*\.([^.\]]+)\]/g, '$1')
+        .replace(/@(?:UUID|Compendium)\[[^\]]*\]?/g, '')
+        .replace(/@Damage\s*\[([^\]\[]+)(?:\[([^\]]+)\])?\]/gi, (_, dice, dtype) => (dtype ? `${dice} ${dtype}` : dice))
+        .replace(/@Template\s*\[([^\]]+)\]/gi, (_, inner) => {
+          const dist = inner.match(/distance\s*:\s*(\d+)/i);
+          const shape = inner.trim().split(/\s+/)[0] || 'area';
+          return dist ? `${dist[1]}-foot ${shape}` : shape;
+        })
+        .replace(/@(?:Check|Condition|Localize)\s*\[([^\]|]+)(?:\|[^\]]*)?\]/gi, '$1')
+        .replace(/@[A-Za-z]+\b/g, '')
+        .replace(/\u03a7/g, 'X')
+        .replace(/\$([^$]+)\$/g, '$1')
+        .replace(/\$/g, '')
+        .replace(/\bActivate\s+f\s+Interact\b/gi, 'Activate (Interact)')
+        .replace(/([A-Za-z0-9\)\]])Runes:/g, '$1 Runes:')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+      return s;
+    }
+
+        function renderSpellList(containerId, spells) {
       const box = document.getElementById(containerId);
       if (!box) return;
       box.innerHTML = '';
@@ -1739,7 +1761,7 @@ function updateHeritageDropdown() {
             <span style="font-size: 0.7rem; color: #64748b;">${s.actions || ''}</span>
           </div>
           <div class="detail-card-meta">Range: ${s.range || 'Touch'} | ${s.targets ? 'Targets: ' + s.targets + ' | ' : ''}${s.defense ? 'Defense: ' + s.defense + ' | ' : ''}Traits: [${(s.traits || []).join(', ')}]</div>
-          <div class="detail-card-body">${s.description || s.summary || ''}</div>
+          <div class="detail-card-body">${escapeHtml(formatFoundryRulesText(s.description || s.summary || ''))}</div>
         `;
         box.appendChild(card);
       });
@@ -4075,29 +4097,12 @@ function updateHeritageDropdown() {
         return depth > 0 ? s + ')'.repeat(depth) : s;
       };
       const cleanRulesText = (raw) => {
-        let s = String(raw || '')
-          .replace(/@UUID\[[^\]]*\.([^.\]]+)\]/g, '$1')
-            .replace(/@(?:UUID|Compendium)\[[^\]]*\]?/g, '')
-            .replace(/@Damage\s*\[([^\]\[]+)(?:\[([^\]]+)\])?\]/gi, (_, dice, dtype) => dtype ? `${dice} ${dtype}` : dice)
-            .replace(/@Template\s*\[([^\]]+)\]/gi, (_, inner) => {
-              const dist = inner.match(/distance\s*:\s*(\d+)/i);
-              const shape = inner.trim().split(/\s+/)[0] || 'area';
-              return dist ? `${dist[1]}-foot ${shape}` : shape;
-            })
-            .replace(/@(?:Check|Condition|Localize)\s*\[([^\]|]+)(?:\|[^\]]*)?\]/gi, '$1')
-            .replace(/@[A-Za-z]+\b/g, '')
-            .replace(/\u03a7/g, 'X')
-          .replace(/\$([^$]+)\$/g, '$1')
-          .replace(/\$/g, '')
-          .replace(/\bActivate\s+f\s+Interact\b/gi, 'Activate (Interact)')
-          .replace(/([A-Za-z0-9\)\]])Runes:/g, '$1 Runes:')
-          .replace(/\s{2,}/g, ' ')
-          .trim();
-        if (s.endsWith('...')) {
-          s = s.replace(/\.+$/, '').trim();
-        }
-        return balanceParens(s);
-      };
+          let s = formatFoundryRulesText(raw);
+          if (s.endsWith('...')) {
+            s = s.replace(/\.+$/, '').trim();
+          }
+          return balanceParens(s);
+        };
 
       const mods = data.attribute_mods || data.modifiers || data.attributes || {};
       const fmtMod = (n) => {
