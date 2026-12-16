@@ -926,25 +926,109 @@ def resolve_spellcasting(
 
 
 
+import json
+import re
+from pathlib import Path
+
+_FULL_SPELL_POOL: Optional[Dict[str, Dict[str, List[Dict[str, Any]]]]] = None
+
+def _clean_spell_desc(raw_desc: str) -> str:
+    if not raw_desc:
+        return ""
+    txt = re.sub(r"@UUID\[[^\]]+\]\{([^}]+)\}", r"\1", raw_desc)
+    txt = re.sub(r"<[^>]+>", " ", txt)
+    txt = re.sub(r"\s+", " ", txt).strip()
+    return txt[:320] + ("..." if len(txt) > 320 else "")
+
+def _get_tradition_spell_pool() -> Dict[str, Dict[str, List[Dict[str, Any]]]]:
+    global _FULL_SPELL_POOL
+    if _FULL_SPELL_POOL is not None:
+        return _FULL_SPELL_POOL
+
+    pool: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
+        trad: {k: list(v) for k, v in buckets.items()}
+        for trad, buckets in SPELL_CATALOG.items()
+    }
+    seen_by_bucket: Dict[str, set] = {
+        f"{trad}:{bucket}": {str(item.get("name", "")).strip().lower() for item in items}
+        for trad, buckets in pool.items()
+        for bucket, items in buckets.items()
+    }
+
+    spells_file = Path(__file__).resolve().parents[2] / "data" / "spells.json"
+    if spells_file.exists():
+        try:
+            entries = json.loads(spells_file.read_text(encoding="utf-8"))
+            for sp in entries:
+                if not isinstance(sp, dict):
+                    continue
+                traits = [str(t) for t in (sp.get("traits") or [])]
+                traits_low = {t.lower() for t in traits}
+                if "focus" in traits_low or "ritual" in traits_low:
+                    continue
+                traditions = [str(tr).strip().lower() for tr in (sp.get("traditions") or []) if tr]
+                if not traditions:
+                    continue
+                rank_val = int(sp.get("rank", 0) or 0)
+                bucket_key = "cantrips" if (rank_val == 0 or "cantrip" in traits_low) else f"rank_{rank_val}"
+                name_str = str(sp.get("name", "")).strip()
+                if not name_str:
+                    continue
+                norm_entry = {
+                    "name": name_str,
+                    "actions": str(sp.get("actions") or "2 actions"),
+                    "traits": [t.title() for t in traits],
+                    "range": str(sp.get("range") or "Self"),
+                    "defense": str(sp.get("defense") or "None"),
+                    "description": _clean_spell_desc(str(sp.get("description") or "")),
+                }
+                for trad in traditions:
+                    if trad not in pool:
+                        continue
+                    pool[trad].setdefault(bucket_key, [])
+                    sb_key = f"{trad}:{bucket_key}"
+                    seen_by_bucket.setdefault(sb_key, set())
+                    if name_str.lower() not in seen_by_bucket[sb_key]:
+                        seen_by_bucket[sb_key].add(name_str.lower())
+                        pool[trad][bucket_key].append(norm_entry)
+        except Exception:
+            pass
+
+    _FULL_SPELL_POOL = pool
+    return _FULL_SPELL_POOL
+
 def _theme_spell_rank_list(
     raw_items: List[Dict[str, Any]],
     rank: int,
     theme_blob: str,
+    tradition: Optional[str] = None,
+    limit: Optional[int] = None,
 ) -> List[SpellSummary]:
-    """Scores spells against character theme signals (e.g., Sylph/Air, subclass, feats, concept)
-    with randomized tie-breaking so each character gets a tailored selection rather than a static list."""
-    if not raw_items:
+    """Pulls tradition-matched spells from the full spell dataset first, then scores them
+    against character theme signals (e.g., Sylph/Air, subclass, feats, concept) with
+    randomized tie-breaking so each character gets a tailored selection."""
+    items_pool = list(raw_items or [])
+    if tradition:
+        full_pool = _get_tradition_spell_pool()
+        bucket_key = "cantrips" if rank == 0 else f"rank_{rank}"
+        trad_items = full_pool.get(tradition.lower(), {}).get(bucket_key, [])
+        if trad_items:
+            items_pool = trad_items
+
+    if not items_pool:
         return []
+
+    max_count = limit if limit is not None else (4 if rank == 0 else 3)
     t_low = (theme_blob or "").lower()
     theme_tokens = [tok for tok in t_low.replace("/", " ").replace("-", " ").split() if len(tok) > 2]
-    is_air_theme = any(k in t_low for k in ("sylph", "air", "wind", "gust", "storm", "lightning", "thunder", "sky", "fly", "mist"))
+    is_air_theme = any(k in t_low for k in ("sylph", "air", "wind", "gust", "storm", "lightning", "thunder", "sky", "fly", "mist", "feather", "cloud"))
+    air_keywords = ("air", "wind", "gust", "breeze", "lightning", "thunder", "storm", "sky", "fly", "flight", "feather", "mist", "cloud")
 
     scored = []
-    for idx, item in enumerate(raw_items):
+    for idx, item in enumerate(items_pool):
         s_name = str(item.get("name", "") or "").lower()
         s_traits = " ".join(str(tr).lower() for tr in (item.get("traits") or []))
         s_desc = str(item.get("description", "") or "").lower()
-        haystack = f"{s_name} {s_traits} {s_desc}"
 
         score = 0.0
         for tok in theme_tokens:
@@ -955,15 +1039,19 @@ def _theme_spell_rank_list(
             elif tok in s_desc:
                 score += 1.0
         if is_air_theme:
-            for air_kw in ("air", "wind", "gust", "lightning", "fly", "mist", "cloud", "breeze", "storm"):
-                if air_kw in haystack:
+            for air_kw in air_keywords:
+                if air_kw in s_name:
+                    score += 3.5
+                elif air_kw in s_traits:
                     score += 2.5
+                elif air_kw in s_desc:
+                    score += 1.5
         # Small random jitter so ties vary across characters instead of forming a fixed static order
         score += random.uniform(0.0, 1.5)
         scored.append((score, idx, item))
 
     scored.sort(key=lambda entry: entry[0], reverse=True)
-    return [SpellSummary(rank=rank, **entry[2]) for entry in scored]
+    return [SpellSummary(rank=rank, **entry[2]) for entry in scored[:max_count]]
 
 def _resolve_base_spellcasting(
     class_name: str,
@@ -998,16 +1086,16 @@ def _resolve_base_spellcasting(
                 SpellSlotTracker(rank=top_rank, max_slots=2)
             ]
 
-        rank_1 = [SpellSummary(rank=1, **s) for s in cat_data.get("rank_1", [])] if low_rank <= 1 else []
-        rank_2 = [SpellSummary(rank=2, **s) for s in cat_data.get("rank_2", [])] if low_rank <= 2 <= top_rank else []
-        rank_3 = [SpellSummary(rank=3, **s) for s in cat_data.get("rank_3", [])] if low_rank <= 3 <= top_rank else []
-        rank_4 = [SpellSummary(rank=4, **s) for s in cat_data.get("rank_4", [])] if low_rank <= 4 <= top_rank else []
-        rank_5 = [SpellSummary(rank=5, **s) for s in cat_data.get("rank_5", [])] if low_rank <= 5 <= top_rank else []
-        rank_6 = [SpellSummary(rank=6, **s) for s in cat_data.get("rank_6", [])] if low_rank <= 6 <= top_rank else []
-        rank_7 = [SpellSummary(rank=7, **s) for s in cat_data.get("rank_7", [])] if low_rank <= 7 <= top_rank else []
-        rank_8 = [SpellSummary(rank=8, **s) for s in cat_data.get("rank_8", [])] if low_rank <= 8 <= top_rank else []
-        rank_9 = [SpellSummary(rank=9, **s) for s in cat_data.get("rank_9", [])] if low_rank <= 9 <= top_rank else []
-        rank_10 = [SpellSummary(rank=10, **s) for s in cat_data.get("rank_10", [])] if low_rank <= 10 <= top_rank else []
+        rank_1 = _theme_spell_rank_list(cat_data.get("rank_1", []), 1, sub_lower, tradition=cat_key, limit=3) if low_rank <= 1 else []
+        rank_2 = _theme_spell_rank_list(cat_data.get("rank_2", []), 2, sub_lower, tradition=cat_key, limit=3) if low_rank <= 2 <= top_rank else []
+        rank_3 = _theme_spell_rank_list(cat_data.get("rank_3", []), 3, sub_lower, tradition=cat_key, limit=3) if low_rank <= 3 <= top_rank else []
+        rank_4 = _theme_spell_rank_list(cat_data.get("rank_4", []), 4, sub_lower, tradition=cat_key, limit=3) if low_rank <= 4 <= top_rank else []
+        rank_5 = _theme_spell_rank_list(cat_data.get("rank_5", []), 5, sub_lower, tradition=cat_key, limit=3) if low_rank <= 5 <= top_rank else []
+        rank_6 = _theme_spell_rank_list(cat_data.get("rank_6", []), 6, sub_lower, tradition=cat_key, limit=3) if low_rank <= 6 <= top_rank else []
+        rank_7 = _theme_spell_rank_list(cat_data.get("rank_7", []), 7, sub_lower, tradition=cat_key, limit=3) if low_rank <= 7 <= top_rank else []
+        rank_8 = _theme_spell_rank_list(cat_data.get("rank_8", []), 8, sub_lower, tradition=cat_key, limit=3) if low_rank <= 8 <= top_rank else []
+        rank_9 = _theme_spell_rank_list(cat_data.get("rank_9", []), 9, sub_lower, tradition=cat_key, limit=3) if low_rank <= 9 <= top_rank else []
+        rank_10 = _theme_spell_rank_list(cat_data.get("rank_10", []), 10, sub_lower, tradition=cat_key, limit=3) if low_rank <= 10 <= top_rank else []
 
         return SpellcastingData(
             tradition=trad_name,
@@ -1062,16 +1150,16 @@ def _resolve_base_spellcasting(
                 SpellSlotTracker(rank=top_rank, max_slots=2)
             ]
 
-        rank_1 = [SpellSummary(rank=1, **s) for s in cat_data.get("rank_1", [])] if low_rank <= 1 else []
-        rank_2 = [SpellSummary(rank=2, **s) for s in cat_data.get("rank_2", [])] if low_rank <= 2 <= top_rank else []
-        rank_3 = [SpellSummary(rank=3, **s) for s in cat_data.get("rank_3", [])] if low_rank <= 3 <= top_rank else []
-        rank_4 = [SpellSummary(rank=4, **s) for s in cat_data.get("rank_4", [])] if low_rank <= 4 <= top_rank else []
-        rank_5 = [SpellSummary(rank=5, **s) for s in cat_data.get("rank_5", [])] if low_rank <= 5 <= top_rank else []
-        rank_6 = [SpellSummary(rank=6, **s) for s in cat_data.get("rank_6", [])] if low_rank <= 6 <= top_rank else []
-        rank_7 = [SpellSummary(rank=7, **s) for s in cat_data.get("rank_7", [])] if low_rank <= 7 <= top_rank else []
-        rank_8 = [SpellSummary(rank=8, **s) for s in cat_data.get("rank_8", [])] if low_rank <= 8 <= top_rank else []
-        rank_9 = [SpellSummary(rank=9, **s) for s in cat_data.get("rank_9", [])] if low_rank <= 9 <= top_rank else []
-        rank_10 = [SpellSummary(rank=10, **s) for s in cat_data.get("rank_10", [])] if low_rank <= 10 <= top_rank else []
+        rank_1 = _theme_spell_rank_list(cat_data.get("rank_1", []), 1, sub_lower, tradition=cat_key, limit=3) if low_rank <= 1 else []
+        rank_2 = _theme_spell_rank_list(cat_data.get("rank_2", []), 2, sub_lower, tradition=cat_key, limit=3) if low_rank <= 2 <= top_rank else []
+        rank_3 = _theme_spell_rank_list(cat_data.get("rank_3", []), 3, sub_lower, tradition=cat_key, limit=3) if low_rank <= 3 <= top_rank else []
+        rank_4 = _theme_spell_rank_list(cat_data.get("rank_4", []), 4, sub_lower, tradition=cat_key, limit=3) if low_rank <= 4 <= top_rank else []
+        rank_5 = _theme_spell_rank_list(cat_data.get("rank_5", []), 5, sub_lower, tradition=cat_key, limit=3) if low_rank <= 5 <= top_rank else []
+        rank_6 = _theme_spell_rank_list(cat_data.get("rank_6", []), 6, sub_lower, tradition=cat_key, limit=3) if low_rank <= 6 <= top_rank else []
+        rank_7 = _theme_spell_rank_list(cat_data.get("rank_7", []), 7, sub_lower, tradition=cat_key, limit=3) if low_rank <= 7 <= top_rank else []
+        rank_8 = _theme_spell_rank_list(cat_data.get("rank_8", []), 8, sub_lower, tradition=cat_key, limit=3) if low_rank <= 8 <= top_rank else []
+        rank_9 = _theme_spell_rank_list(cat_data.get("rank_9", []), 9, sub_lower, tradition=cat_key, limit=3) if low_rank <= 9 <= top_rank else []
+        rank_10 = _theme_spell_rank_list(cat_data.get("rank_10", []), 10, sub_lower, tradition=cat_key, limit=3) if low_rank <= 10 <= top_rank else []
 
         return SpellcastingData(
             tradition=trad_name,
@@ -1138,6 +1226,16 @@ def _resolve_base_spellcasting(
         selected_dom_data = CLERIC_DOMAINS[chosen_dom_key]
         tradition_label = f"Divine ({selected_dom_data['name']} Domain)"
 
+    _spell_theme_blob = " ".join([
+        concept_text or "",
+        subclass_name or "",
+        selected_dom_data["name"] if selected_dom_data else "",
+        " ".join(
+            (f.name if hasattr(f, "name") else (f.get("name", "") if isinstance(f, dict) else ""))
+            for f in (feats or [])
+        ),
+    ])
+
     if selected_dom_data:
         cantrips = [SpellSummary(rank=0, **s) for s in selected_dom_data["cantrips"]]
         domain_focus = SpellSummary(**selected_dom_data["focus_spell"])
@@ -1146,11 +1244,11 @@ def _resolve_base_spellcasting(
         rank_3 = [SpellSummary(rank=3, **s) for s in selected_dom_data.get("rank_3", cat_data.get("rank_3", []))] if level >= 5 else []
         rank_4 = [SpellSummary(rank=4, **s) for s in selected_dom_data.get("rank_4", cat_data.get("rank_4", []))] if level >= 7 else []
         rank_5 = [SpellSummary(rank=5, **s) for s in selected_dom_data.get("rank_5", cat_data.get("rank_5", []))] if level >= 9 else []
-        rank_6 = [SpellSummary(rank=6, **s) for s in cat_data.get("rank_6", [])] if level >= 11 else []
-        rank_7 = [SpellSummary(rank=7, **s) for s in cat_data.get("rank_7", [])] if level >= 13 else []
-        rank_8 = [SpellSummary(rank=8, **s) for s in cat_data.get("rank_8", [])] if level >= 15 else []
-        rank_9 = [SpellSummary(rank=9, **s) for s in cat_data.get("rank_9", [])] if level >= 17 else []
-        rank_10 = [SpellSummary(rank=10, **s) for s in cat_data.get("rank_10", [])] if level >= 19 else []
+        rank_6 = _theme_spell_rank_list(cat_data.get("rank_6", []), 6, _spell_theme_blob, tradition=trad_key, limit=3) if level >= 11 else []
+        rank_7 = _theme_spell_rank_list(cat_data.get("rank_7", []), 7, _spell_theme_blob, tradition=trad_key, limit=3) if level >= 13 else []
+        rank_8 = _theme_spell_rank_list(cat_data.get("rank_8", []), 8, _spell_theme_blob, tradition=trad_key, limit=3) if level >= 15 else []
+        rank_9 = _theme_spell_rank_list(cat_data.get("rank_9", []), 9, _spell_theme_blob, tradition=trad_key, limit=3) if level >= 17 else []
+        rank_10 = _theme_spell_rank_list(cat_data.get("rank_10", []), 10, _spell_theme_blob, tradition=trad_key, limit=3) if level >= 19 else []
     else:
         _spell_theme_blob = " ".join([
             concept_text or "",
@@ -1160,8 +1258,8 @@ def _resolve_base_spellcasting(
                 for f in (feats or [])
             ),
         ])
-        cantrips = _theme_spell_rank_list(cat_data.get("cantrips", []), 0, _spell_theme_blob)
-        rank_1 = _theme_spell_rank_list(cat_data.get("rank_1", []), 1, _spell_theme_blob)
+        cantrips = _theme_spell_rank_list(cat_data.get("cantrips", []), 0, _spell_theme_blob, tradition=trad_key, limit=4)
+        rank_1 = _theme_spell_rank_list(cat_data.get("rank_1", []), 1, _spell_theme_blob, tradition=trad_key, limit=3) if level >= 1 else []
         if cls_key == "bard" and subclass_name:
             muse_low = subclass_name.lower()
             muse_spell = None
@@ -1175,10 +1273,10 @@ def _resolve_base_spellcasting(
                 muse_spell = SpellSummary(rank=1, name="Phantasmal Minion", actions="3 actions", traits=["Illusion", "Occult"], range="60 feet", defense="None", description="Creates an illusory servant capable of simple physical tasks.")
             if muse_spell and not any(s.name.lower() == muse_spell.name.lower() for s in rank_1):
                 rank_1 = rank_1[:2] + [muse_spell]
-        rank_2 = _theme_spell_rank_list(cat_data.get("rank_2", []), 2, _spell_theme_blob) if level >= 3 else []
-        rank_3 = _theme_spell_rank_list(cat_data.get("rank_3", []), 3, _spell_theme_blob) if level >= 5 else []
-        rank_4 = _theme_spell_rank_list(cat_data.get("rank_4", []), 4, _spell_theme_blob) if level >= 7 else []
-        rank_5 = _theme_spell_rank_list(cat_data.get("rank_5", []), 5, _spell_theme_blob) if level >= 9 else []
+        rank_2 = _theme_spell_rank_list(cat_data.get("rank_2", []), 2, _spell_theme_blob, tradition=trad_key, limit=3) if level >= 3 else []
+        rank_3 = _theme_spell_rank_list(cat_data.get("rank_3", []), 3, _spell_theme_blob, tradition=trad_key, limit=3) if level >= 5 else []
+        rank_4 = _theme_spell_rank_list(cat_data.get("rank_4", []), 4, _spell_theme_blob, tradition=trad_key, limit=3) if level >= 7 else []
+        rank_5 = _theme_spell_rank_list(cat_data.get("rank_5", []), 5, _spell_theme_blob, tradition=trad_key, limit=3) if level >= 9 else []
         rank_6 = [SpellSummary(rank=6, **s) for s in cat_data.get("rank_6", [])] if level >= 11 else []
         rank_7 = [SpellSummary(rank=7, **s) for s in cat_data.get("rank_7", [])] if level >= 13 else []
         rank_8 = [SpellSummary(rank=8, **s) for s in cat_data.get("rank_8", [])] if level >= 15 else []

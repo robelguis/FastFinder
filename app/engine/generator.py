@@ -627,7 +627,7 @@ def sync_feat_partners(
     )
 
     has_construct_partner = any("construct" in (p.creature_type or "").lower() for p in partners)
-    if (not is_kineticist or is_druid_animal_order or has_animal_arch) and not has_construct_partner and (
+    if (not is_kineticist or is_druid_animal_order or has_animal_arch) and (
         has_primary_animal_source or has_bonded_animal
     ):
         if not any(is_animal_partner(p) for p in partners):
@@ -699,11 +699,28 @@ def sync_feat_partners(
     has_friend_of_the_sea = "friend of the sea" in feat_names or "friend of the sea" in all_feat_str
     concept_wants_pet = bool(re.search(r"\bpet\b", (concept_text or "").lower()))
     has_pet_feat = ("pet" in feat_names) or has_friend_of_the_sea or concept_wants_pet
+    has_tame_animal = "tame animal" in feat_names
+    if has_tame_animal and not any("tamed animal" in (p.sub_type or "").lower() for p in partners):
+        tamed_comp = resolve_companion(
+            class_name=class_name,
+            feats=chosen_feats,
+            archetype=None,
+            level=level,
+            force_qualify=True,
+            concept_text=concept_text,
+            ancestry_name=ancestry_name,
+            heritage_name=heritage_name,
+            background_name=background_name,
+            subclass_name=subclass_name,
+        )
+        if tamed_comp:
+            tamed_comp.sub_type = "Tamed Animal (Tame Animal Feat)"
+            _append_unique(tamed_comp)
     is_animal_partner_class = cls_lower == "ranger" or (cls_lower == "druid" and any("animal" in f for f in feat_names))
 
     if (
         cls_lower != "witch"
-        and (not is_animal_partner_class or has_familiar_arch or has_marine_ally or is_leaf_leshy)
+        and (not is_animal_partner_class or has_familiar_feat or has_familiar_arch or has_marine_ally or is_leaf_leshy)
         and not any("familiar" in (p.creature_type or "").lower() for p in partners)
     ):
         if is_kineticist and not (
@@ -730,7 +747,7 @@ def sync_feat_partners(
                 archetype_name=archetype_name,
                 ancestry_name=ancestry_name, heritage_name=heritage_name,
             ))
-        elif has_pet_feat and not partners:
+        elif has_pet_feat:
             _append_unique(resolve_familiar(
                 master_ac=master_ac, master_fort=master_fort, master_ref=master_ref,
                 master_will=master_will, master_perception=3 + level,
