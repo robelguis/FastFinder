@@ -268,8 +268,8 @@ def resolve_familiar(
         filtered_pool = [
             a for a in FAMILIAR_ABILITIES_POOL
             if not (
-                is_undead_mode
-                and (class_name.lower() != "alchemist" and "lab assistant" in str(a.get("name", "")).lower())
+                class_name.lower() != "alchemist"
+                and "lab assistant" in str(a.get("name", "")).lower()
             )
         ] or list(FAMILIAR_ABILITIES_POOL)
         ability_count = 1 if is_undead_mode else min(2, len(filtered_pool))
