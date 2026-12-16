@@ -226,20 +226,25 @@ def resolve_familiar(
         species_label = cfg["species"]
 
 
-    FLYING_BIRDS = {"hawk", "falcon", "eagle", "owl", "raven", "crow"}
-    CLIMBING_REPTILES = {"salamander", "lizard", "gecko", "chameleon", "newt", "iguana"}
-    if extracted_species:
-        ext_low = extracted_species.lower()
-        if ext_low in FLYING_BIRDS:
+    if extracted_species and description_text:
+        desc_low = description_text.lower()
+        if any(w in desc_low for w in ("flying", "fly speed", "wings", "winged", "soar", "gliding")):
             cfg = dict(cfg)
-            cfg["speed"] = "10 ft, fly 60 ft" if ext_low in ("hawk", "falcon", "eagle") else "10 ft, fly 30 ft"
-            cfg["innate_abilities"] = ["Flier", "Keen Eyes"]
+            if "fly" not in str(cfg.get("speed") or "").lower():
+                cfg["speed"] = "10 ft, fly 25 ft"
+            abilities = list(cfg.get("innate_abilities") or [])
+            if "Flier" not in abilities:
+                abilities.insert(0, "Flier")
+            cfg["innate_abilities"] = abilities
             cfg["aquatic"] = False
-        elif ext_low in CLIMBING_REPTILES:
+        elif any(w in desc_low for w in ("climbing", "climb speed", "climber")):
             cfg = dict(cfg)
-            cfg["speed"] = "20 ft, climb 20 ft"
-            cfg["innate_abilities"] = ["Tough", "Scent"] if ext_low == "salamander" else ["Climber", "Scent"]
-            cfg["aquatic"] = False
+            if "climb" not in str(cfg.get("speed") or "").lower():
+                cfg["speed"] = "20 ft, climb 20 ft"
+            abilities = list(cfg.get("innate_abilities") or [])
+            if "Climber" not in abilities:
+                abilities.insert(0, "Climber")
+            cfg["innate_abilities"] = abilities
 
     # Remaster rules: HP = 5 * Master Level
     hp = 5 * level

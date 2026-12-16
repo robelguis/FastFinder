@@ -3793,8 +3793,11 @@ function updateHeritageDropdown() {
       };
       const cleanRulesText = (raw) => {
         let s = String(raw || '')
+          .replace(/\u03a7/g, 'X')
           .replace(/\$([^$]+)\$/g, '$1')
+          .replace(/\$/g, '')
           .replace(/\bActivate\s+f\s+Interact\b/gi, 'Activate (Interact)')
+          .replace(/([A-Za-z0-9\)\]])Runes:/g, '$1 Runes:')
           .replace(/\s{2,}/g, ' ')
           .trim();
         if (s.endsWith('...')) {
@@ -3831,7 +3834,7 @@ function updateHeritageDropdown() {
       const className = (data.character_class || data.class_name || txt('sheetClass', 'HERO')).toUpperCase();
       const subclassName = typeof data.subclass === 'string' ? data.subclass : (data.subclass?.name || '');
       const levelNum = String(data.level || txt('sheetLevel', '1'));
-      const ancFull = txt('sheetAncestry', data.heritage ? `${data.ancestry || 'Human'} (${data.heritage})` : (data.ancestry || 'Human')).toUpperCase();
+      const ancFull = txt('sheetAncestry', data.heritage ? `${data.ancestry || 'Human'} (${data.heritage})` : (data.ancestry || 'Human')).replace(/\u03a7/g, 'X').toUpperCase();
       const bgVal = txt('sheetBackground', data.background || '—').toUpperCase();
 
       const traitEls = Array.from(document.querySelectorAll('#sheetAncestryTraits span'));
