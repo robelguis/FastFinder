@@ -2416,34 +2416,118 @@ def _ancestry_feat_traits(ancestry_name: str, heritage_name: str = "") -> set[st
 # ============================================================================
 
 
+ETHNICITY_POOL = [
+    "Tian-Xian",
+    "Taldan",
+    "Chelaxian",
+    "Varisian",
+    "Ulfen",
+    "Kellid",
+    "Garundi",
+    "Mwangi",
+    "Vudrani",
+    "Osirian",
+    "Golden Road",
+    "Shining Kingdoms",
+]
+
+
+def _normalize_ethnicity_label(raw: str) -> str:
+    cleaned = " ".join((raw or "").strip().split())
+    if not cleaned:
+        return ""
+    low = cleaned.lower()
+    if low in ("tian xia", "tian-xia", "tian xian", "tian-xian"):
+        return "Tian-Xian"
+    return cleaned.title()
+
+
 def _infer_character_origin(
     concept_text: Optional[str] = None,
-    bg_obj: Optional[Dict[str, Any]] = None,
-    anc_obj: Optional[Dict[str, Any]] = None,
+    bg_obj: Optional[dict] = None,
+    anc_obj: Optional[dict] = None,
     heritage_name: Optional[str] = None,
     explicit_origin: Optional[str] = None,
     feats_list: Optional[list] = None,
 ) -> Optional[str]:
-    """Derives a single consistent cultural/ethnic/national/regional origin when present."""
+    """Locks a single ethnicity from explicit input, concept, heritage, or chosen background; otherwise picks one at random."""
     if explicit_origin and str(explicit_origin).strip():
-        return " ".join(str(explicit_origin).strip().split())
+        return _normalize_ethnicity_label(str(explicit_origin))
+
+    bg_name = str((bg_obj or {}).get("name") or "")
     bg_desc = str((bg_obj or {}).get("description") or "")
-    bg_traits = " ".join(str(t) for t in ((bg_obj or {}).get("traits") or []))
-    anc_traits = " ".join(str(t) for t in ((anc_obj or {}).get("traits") or []))
-    feat_blob = " ".join(
-        f"{f.get('name', '') if isinstance(f, dict) else getattr(f, 'name', '')} "
-        f"{f.get('description', '') if isinstance(f, dict) else getattr(f, 'description', '')}"
-        for f in (feats_list or [])
-    )
-    blob = f"{concept_text or ''} {bg_desc} {bg_traits} {anc_traits} {heritage_name or ''} {feat_blob}".lower()
+    bg_regions = " ".join(str(r) for r in ((bg_obj or {}).get("locations_and_regions") or []))
+
+    # 1. Check explicit concept text, heritage, or background name
+    char_blob = f"{concept_text or ''} {heritage_name or ''} {bg_name}".lower()
     for pat in (
         r"\baccess\s+([a-z0-9'\- ]+?)\s+(?:ethnicity|nationality|origin)\b",
-        r"\b(tian xia|mwangi expanse|cheliax|chelaxian|uhlam|alijae|absalom|osirion|varisia|mwangi|golden road|shining kingdoms|broken lands|merabite)\b",
+        r"\b(tian[- ]xia|tian[- ]xian|mwangi expanse|cheliax|chelaxian|uhlam|alijae|absalom|osirion|varisia|mwangi|golden road|shining kingdoms|broken lands|merabite|taldan|ulfen|kellid|garundi|vudrani)\b",
     ):
-        m = re.search(pat, blob)
+        m = re.search(pat, char_blob)
         if m:
-            return " ".join(m.group(1).split()).strip().title()
-    return None
+            return _normalize_ethnicity_label(m.group(1))
+
+    # 2. Check chosen background description/regions for an ethnicity/origin requirement
+    bg_origin_blob = f"{bg_desc} {bg_regions}".lower()
+    for pat in (
+        r"\baccess\s+([a-z0-9'\- ]+?)\s+(?:ethnicity|nationality|origin)\b",
+        r"\blocations_and_regions:(tian xia|mwangi expanse|cheliax|absalom|osirion|varisia|golden road|shining kingdoms|broken lands)\b",
+    ):
+        m_bg = re.search(pat, bg_origin_blob)
+        if m_bg:
+            return _normalize_ethnicity_label(m_bg.group(1))
+
+    # 3. Otherwise pick one ethnicity at random and lock it for the character
+    return _normalize_ethnicity_label(random.choice(ETHNICITY_POOL))
+
+
+def _infer_character_origin(
+    concept_text: Optional[str] = None,
+    bg_obj: Optional[dict] = None,
+    anc_obj: Optional[dict] = None,
+    heritage_name: Optional[str] = None,
+    explicit_origin: Optional[str] = None,
+    feats_list: Optional[list] = None,
+) -> Optional[str]:
+    """Derives an ethnicity/origin from explicit input, background, or feats; otherwise picks one at random."""
+    if explicit_origin and str(explicit_origin).strip():
+        return _normalize_ethnicity_label(str(explicit_origin))
+
+    bg_name = str((bg_obj or {}).get("name") or "")
+    bg_desc = str((bg_obj or {}).get("description") or "")
+    bg_regions = " ".join(str(r) for r in ((bg_obj or {}).get("locations_and_regions") or []))
+
+    # 1. Check explicit concept text, heritage, or background name first
+    char_blob = f"{concept_text or ''} {heritage_name or ''} {bg_name}".lower()
+    for pat in (
+        r"\baccess\s+([a-z0-9'\- ]+?)\s+(?:ethnicity|nationality|origin)\b",
+        r"\b(tian[- ]xia|tian[- ]xian|mwangi expanse|cheliax|chelaxian|uhlam|alijae|absalom|osirion|varisia|mwangi|golden road|shining kingdoms|broken lands|merabite|taldan|ulfen|kellid|garundi|vudrani)\b",
+    ):
+        m = re.search(pat, char_blob)
+        if m:
+            return _normalize_ethnicity_label(m.group(1))
+
+    # 2. Check background description/regions for an explicit ethnicity/origin requirement
+    bg_origin_blob = f"{bg_desc} {bg_regions}".lower()
+    m_bg = re.search(r"\baccess\s+([a-z0-9'\- ]+?)\s+(?:ethnicity|nationality|origin)\b", bg_origin_blob)
+    if m_bg:
+        return _normalize_ethnicity_label(m_bg.group(1))
+
+    # 3. Check selected/pinned feats (only when a small feat list is passed, not the entire catalog)
+    if feats_list and len(feats_list) <= 60:
+        feat_blob = " ".join(
+            f"{f.get('name', '') if isinstance(f, dict) else getattr(f, 'name', '')} "
+            f"{f.get('description', '') if isinstance(f, dict) else getattr(f, 'description', '')} "
+            f"{f.get('prerequisites', '') if isinstance(f, dict) else getattr(f, 'prerequisites', '')}"
+            for f in feats_list
+        ).lower()
+        m_feat = re.search(r"\baccess\s+([a-z0-9'\- ]+?)\s+(?:ethnicity|nationality|origin)\b", feat_blob)
+        if m_feat:
+            return _normalize_ethnicity_label(m_feat.group(1))
+
+    # 4. Otherwise pick an ethnicity at random
+    return _normalize_ethnicity_label(random.choice(ETHNICITY_POOL))
 
 def _apply_cultural_adaptability(
     chosen_feats: list,

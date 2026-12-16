@@ -315,7 +315,15 @@ def check_feat_prerequisites(
                 if k and k in _FEAT_ACCESS_INDEX:
                     owned_access_tags.update(_FEAT_ACCESS_INDEX[k])
         origin_low = " ".join((origin or "").lower().split()).strip()
-        if origin_low and not any(origin_low == t or origin_low in t or t in origin_low for t in cand_access_tags):
+        if origin_low in ("tian-xian", "tian xian"):
+            origin_aliases = {"tian-xian", "tian xian", "tian xia", "tian-xia"}
+        else:
+            origin_aliases = {origin_low} if origin_low else set()
+        if origin_aliases and not any(
+            alias == t or alias in t or t in alias
+            for alias in origin_aliases
+            for t in cand_access_tags
+        ):
             return False
         if owned_access_tags and not cand_access_tags.issubset(owned_access_tags):
             return False
