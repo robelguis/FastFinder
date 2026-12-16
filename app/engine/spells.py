@@ -1062,6 +1062,7 @@ def _resolve_base_spellcasting(
     feats: Optional[List[Any]] = None,
 ) -> Optional[SpellcastingData]:
     cls_key = class_name.lower()
+    sub_lower = (subclass_name or "").lower()
     if cls_key == "magus":
         trad_name, cat_key = "Arcane", "arcane"
         attr_mod = attribute_mods.get("int", 3)
