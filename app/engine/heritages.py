@@ -230,8 +230,6 @@ ANCESTRY_HERITAGES: Dict[str, List[Dict[str, str]]] = {
         {"name": "Half-Orc (Dromaar)", "description": "You gain low-light vision and the orc trait."},
         {"name": "Wintertouched Human", "description": "You adapt to frigid climes and gain cold resistance equal to half your level."},
         {"name": "Ambitious Human", "description": "You're ambitious, having accomplished more than your peers and always moving forward. You get two class abilities earlier than you normally could. Because you gain these abilities early, you can't select them again at a later level. One ability is the Fleet general feat. The second ability depends on your class. Barbarian: Raging Intimidation Bard: Well-Versed Monk: Toughness Sorcerer: Cantrip Expansion Note: This heritage is from the Beginner Box and features non-standard heritage features"},
-        {"name": "Battle-Trained Human (BB)", "description": "Your family has trained for battle for generations, granting you advantages against your enemies. You gain a +1 bonus to initiative rolls. In addition, you gain the Diehard feat. Note: This heritage is from the Beginner Box and features non-standard heritage features"},
-        {"name": "Warden Human (BB)", "description": "You and your family members are survivors, and you've learned how to take care of yourself. Pick one of the following benefits. Add 4 to your maximum Hit Points. You become an expert in Fortitude saving throws. You become trained in medium armor. Note: This heritage is from the Beginner Box and features non-standard heritage features"},
     ],
     "jotunborn": [
         {"name": "Titan-Scarred Jotunborn", "description": "You bear the physical marks of ancient titan bloodlines, granting immense lifting power."},
