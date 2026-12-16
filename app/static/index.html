@@ -2756,6 +2756,20 @@ function formatFoundryRulesText(raw) {
         .replace(/\$/g, '')
         .replace(/\s+/g, ' ')
         .trim();
+      const featListForSpec = Array.isArray(data.feats) ? data.feats : [];
+      const hasGreaterWpnSpec = featListForSpec.some(f => /greater weapon specialization/i.test(typeof f === 'string' ? f : (f.name || '')));
+      const hasWpnSpec = hasGreaterWpnSpec || featListForSpec.some(f => /weapon specialization/i.test(typeof f === 'string' ? f : (f.name || '')));
+      const wpnSpecBonus = hasGreaterWpnSpec ? 3 : (hasWpnSpec ? 2 : 0);
+      const applyWpnSpecToDice = (diceStr) => {
+        if (!wpnSpecBonus || !diceStr) return diceStr;
+        const m = String(diceStr).trim().match(/^(\d+d\d+)(?:\s*([+-])\s*(\d+))?$/i);
+        if (!m) return `${diceStr}+${wpnSpecBonus}`;
+        const base = m[1];
+        const existing = m[2] ? (m[2] === '-' ? -parseInt(m[3], 10) : parseInt(m[3], 10)) : 0;
+        const total = existing + wpnSpecBonus;
+        if (total === 0) return base;
+        return total > 0 ? `${base}+${total}` : `${base}${total}`;
+      };
       (data.equipment?.strikes || []).forEach(s => {
         const row = document.createElement('tr');
         const mapSec = s.map_second !== undefined ? formatMod(s.map_second) : formatMod(s.attack_bonus - 5);
@@ -2767,7 +2781,7 @@ function formatFoundryRulesText(raw) {
         const noteHtml = specParts.length
           ? `<div style="font-size: 0.66rem; color: #475569; margin-top: 2px; line-height: 1.25; font-variant-ligatures: none;">${specParts.join(' • ')}</div>`
           : '';
-        const dmgDice = cleanStrikeText(s.damage_dice);
+        const dmgDice = applyWpnSpecToDice(cleanStrikeText(s.damage_dice));
         const dmgType = cleanStrikeText(s.damage_type);
         const dmgText = [dmgDice, dmgType].filter(Boolean).join(' ');
         row.innerHTML = `
@@ -4173,7 +4187,8 @@ function formatFoundryRulesText(raw) {
           const atk = cells[1] || '';
           const dmg = cells[2] || '';
           const traits = cells[3] || '';
-          const isRanged = /range|thrown|volley|reload/i.test(traits) || /bow|crossbow|sling|dart|javelin|pistol|musket|rifle/i.test(wName);
+          const isThrownMelee = /thrown/i.test(traits) && !/\brange\b|volley|reload|bow|crossbow|sling|dart|pistol|musket|rifle/i.test(`${wName} ${traits}`);
+          const isRanged = !isThrownMelee && (/\brange\b|volley|reload/i.test(traits) || /bow|crossbow|sling|dart|javelin|pistol|musket|rifle/i.test(wName));
           const hasKnifeFeat = Array.isArray(data.feats) && data.feats.some(f => /ceremonial knife/i.test(typeof f === 'string' ? f : (f.name || '')));
             const isKnifeWeapon = /dagger|knife|kukri|stiletto|athame|shiv/i.test(wName) || /knife/i.test(traits);
             const knifeNote = (hasKnifeFeat && isKnifeWeapon) ? ` <span style="font-style:italic; color:#475569;">[Ceremonial Knife: 1/day ritual spell up to Rank ${Math.max(1, (parseInt(levelNum, 10) || 1) >= 8 ? 1 + Math.floor(((parseInt(levelNum, 10) || 1) - 6) / 2) : 1)}]</span>` : '';
@@ -4188,7 +4203,8 @@ function formatFoundryRulesText(raw) {
           const atk = [st.attack_bonus, st.map_second, st.map_third].filter(Boolean).map(fmtMod).join(' / ');
           const dmg = `${st.damage_dice || ''} ${st.damage_type || ''}`.trim();
           const traits = Array.isArray(st.traits) ? st.traits.join(', ') : String(st.traits || '');
-          const isRanged = /range|thrown|volley|reload/i.test(traits) || /bow|crossbow|sling|dart|javelin|pistol|musket|rifle/i.test(wName);
+          const isThrownMelee = /thrown/i.test(traits) && !/\brange\b|volley|reload|bow|crossbow|sling|dart|pistol|musket|rifle/i.test(`${wName} ${traits}`);
+          const isRanged = !isThrownMelee && (/\brange\b|volley|reload/i.test(traits) || /bow|crossbow|sling|dart|javelin|pistol|musket|rifle/i.test(wName));
           const line = `<div class="pp-strike-line"><strong>&#9670; ${escapeHtml(wName)}</strong> ${escapeHtml(atk)}${traits ? ` (${escapeHtml(traits)})` : ''}${dmg ? `, ${escapeHtml(dmg)}` : ''}</div>`;
           if (isRanged) rangedStrikes.push(line);
           else meleeStrikes.push(line);
