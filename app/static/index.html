@@ -1057,6 +1057,16 @@
           </select>
         </div>
       </div>
+      <div class="archetype-pre-concept-row" style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; margin: 14px 0 6px 0;">
+        <div class="field arch-field">
+          <label for="archetypeSelect">Archetype / Dedication</label>
+          <select id="archetypeSelect"><option value="">Any Archetype</option></select>
+        </div>
+        <label class="toggle-pill" for="dedicationToggle">
+          <input type="checkbox" id="dedicationToggle" checked>
+          <span>Archetype Dedication</span>
+        </label>
+      </div>
       <div class="concept-generator-box" style="margin: 20px 0; padding: 15px; background: #1e1e2f; border-radius: 8px; border: 1px solid #3b3b5c;">
           <h3 style="margin-top: 0; color: #f0f0f5; font-size: 1.1rem;">Tell me about yourself.</h3>
           <p style="color: #a0a0b0; font-size: 0.9rem; margin-bottom: 10px;">Are you a rugged elf fighter with a bow, a sword, and a leshy companion?</p>
@@ -1067,16 +1077,6 @@
           <div id="concept-resolution-banner" style="display: none; margin-top: 10px; padding: 10px 12px; border-radius: 6px; background: #141829; border: 1px solid #4f6bed; color: #dbe4ff; font-size: 0.85rem;"></div>
       </div>
       <div class="controls-row-bottom">
-        <div class="field arch-field">
-          <label for="archetypeSelect">Archetype / Dedication</label>
-          <select id="archetypeSelect"><option value="">Any Archetype</option></select>
-        </div>
-
-        <label class="toggle-pill" for="dedicationToggle">
-          <input type="checkbox" id="dedicationToggle" checked>
-          <span>Archetype Dedication</span>
-        </label>
-
         <div class="action-buttons-group">
           <button class="primary-btn" id="generateBtn" onclick="generate()">Generate</button>
           <button class="action-btn" id="foundryBtn" onclick="downloadFoundryJson()">Foundry JSON</button>
