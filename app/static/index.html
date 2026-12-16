@@ -1158,6 +1158,16 @@
                   <span class="val" id="vitalSenses" style="font-size: 0.82rem; line-height: 1.25; font-weight: 800; white-space: normal; text-align: right;">Normal</span>
                 </div>
               </div>
+              <div id="movementTypesBox" style="margin-top: 8px; padding-top: 6px; border-top: 1px dashed #cbd5e1;">
+                <div style="font-size: 0.65rem; font-weight: 800; color: #475569; text-transform: uppercase; margin-bottom: 4px;">Movement Types</div>
+                <div id="movementTypesList" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px;">
+                  <div class="defense-metric" style="padding: 0.25rem 0.45rem;"><span class="lbl">Land</span><span class="val" id="moveLand" style="font-size: 0.85rem;">25 ft</span></div>
+                  <div class="defense-metric" style="padding: 0.25rem 0.45rem;"><span class="lbl">Fly</span><span class="val" id="moveFly" style="font-size: 0.85rem;">0 ft</span></div>
+                  <div class="defense-metric" style="padding: 0.25rem 0.45rem;"><span class="lbl">Swim</span><span class="val" id="moveSwim" style="font-size: 0.85rem;">0 ft</span></div>
+                  <div class="defense-metric" style="padding: 0.25rem 0.45rem;"><span class="lbl">Climb</span><span class="val" id="moveClimb" style="font-size: 0.85rem;">0 ft</span></div>
+                  <div class="defense-metric" style="padding: 0.25rem 0.45rem; grid-column: 1 / -1;"><span class="lbl">Burrow</span><span class="val" id="moveBurrow" style="font-size: 0.85rem;">0 ft</span></div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -2584,6 +2594,46 @@ function updateHeritageDropdown() {
         : (isSwimmingAnimal
           ? `${landSpd} ft<br><span style="font-size:0.76em;font-weight:700;line-height:1.15;display:inline-block;">Swim ${Math.max(15, landSpd)} ft</span>`
           : `${landSpd} ft`);
+
+      const speeds = { land: landSpd, fly: 0, swim: 0, climb: 0, burrow: 0 };
+      if (isAzarketi) speeds.swim = Math.max(speeds.swim, 30);
+      if (isSwimmingAnimal) speeds.swim = Math.max(speeds.swim, 20);
+      if (herBlob.includes("climbing animal") || herBlob.includes("canopy vanara") || herBlob.includes("cliffscale")) {
+        speeds.climb = Math.max(speeds.climb, 20);
+      }
+
+      const speedsObj = (data && typeof data.speeds === "object" && data.speeds) ? data.speeds : {};
+      for (const k of ["land", "fly", "swim", "climb", "burrow"]) {
+        const directVal = parseInt(String(speedsObj[k] ?? ""), 10);
+        if (Number.isFinite(directVal) && directVal > 0) {
+          speeds[k] = Math.max(speeds[k], directVal);
+        }
+      }
+
+      const textBlob = [
+        data.heritage || "",
+        data.ancestry || "",
+        ...(Array.isArray(data.feats) ? data.feats.map(f => `${f.name || ""} ${f.description || ""}`) : []),
+        ...(Array.isArray(data.ancestry_abilities) ? data.ancestry_abilities.map(a => typeof a === "string" ? a : `${a.name || ""} ${a.description || ""}`) : []),
+      ].join(" ").toLowerCase();
+
+      const extractTypeSpeed = (typeName) => {
+        const re = new RegExp(`(?:${typeName}\s+speed\s+(?:of\s+)?(\d+)\s*(?:ft|feet)|(\d+)\s*(?:ft|feet)\s+${typeName}\s+speed)`, "gi");
+        let match;
+        while ((match = re.exec(textBlob)) !== null) {
+          const val = parseInt(match[1] || match[2] || "0", 10);
+          if (Number.isFinite(val) && val > 0) {
+            speeds[typeName] = Math.max(speeds[typeName], val);
+          }
+        }
+      };
+      ["fly", "swim", "climb", "burrow"].forEach(extractTypeSpeed);
+
+      if (document.getElementById("moveLand")) document.getElementById("moveLand").textContent = `${speeds.land} ft`;
+      if (document.getElementById("moveFly")) document.getElementById("moveFly").textContent = `${speeds.fly} ft`;
+      if (document.getElementById("moveSwim")) document.getElementById("moveSwim").textContent = `${speeds.swim} ft`;
+      if (document.getElementById("moveClimb")) document.getElementById("moveClimb").textContent = `${speeds.climb} ft`;
+      if (document.getElementById("moveBurrow")) document.getElementById("moveBurrow").textContent = `${speeds.burrow} ft`;
       document.getElementById('vitalPerception').textContent = formatMod(data.perception?.modifier);
 
       const sensesList = [];
