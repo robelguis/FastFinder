@@ -302,6 +302,8 @@ def resolve_familiar(
         if is_undead_mode:
             if "leshy" in species_label.lower() or "plant" in species_label.lower():
                 species_label = "Undead Familiar"
+            elif not species_label.lower().startswith("undead "):
+                species_label = f"Undead {species_label}"
             primary_text = f"Undead Familiar Ability (1/day): {ability_summary}. {chosen_pool_abilities[0]['name']}: {chosen_pool_abilities[0]['desc']}"
             secondary_text = "Undead trait instead of Animal; immune to bleed, death effects, disease, mental, and poison. Cannot take trait-changing abilities."
             stage_label = "Undead Familiar"
