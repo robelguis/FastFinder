@@ -738,13 +738,15 @@ def sync_feat_partners(
             has_marine_ally or is_leaf_leshy or has_witch_dedication
             or has_familiar_feat or has_familiar_arch
         ):
-            forced_sp = "leshy" if is_leaf_leshy else ("elemental" if has_elemental_familiar else None)
+            has_undead_fam = any("undead familiar" in f for f in feat_names) or ("undead familiar" in (concept_text or "").lower())
+            forced_sp = None if has_undead_fam else ("leshy" if is_leaf_leshy else ("elemental" if has_elemental_familiar else None))
             _append_unique(resolve_familiar(
                 master_ac=master_ac, master_fort=master_fort, master_ref=master_ref,
                 master_will=master_will, master_perception=master_perception,
-                class_name=class_name, level=level, aquatic_only=has_marine_ally,
+                class_name=class_name, level=level, aquatic_only=(has_marine_ally and not has_undead_fam),
                 is_pet=False, forced_species=forced_sp, description_text=concept_text,
                 archetype_name=archetype_name,
+                is_undead_familiar=has_undead_fam,
                 ancestry_name=ancestry_name, heritage_name=heritage_name,
             ))
         elif has_pet_feat:
@@ -3389,9 +3391,14 @@ class PF2eGenerator:
                 master_perception=perception_prof.modifier,
                 level=level,
             )
+            has_undead_fam_witch = any("undead familiar" in str(f).lower() for f in (chosen_feats or [])) or ("undead familiar" in (concept_text or "").lower())
+            if has_undead_fam_witch:
+                fam_fn = resolve_familiar
             if fam_fn is resolve_familiar:
                 fam_kwargs["class_name"] = cls["name"]
                 fam_kwargs["description_text"] = concept_text
+                if has_undead_fam_witch:
+                    fam_kwargs["is_undead_familiar"] = True
             collected_partners.append(fam_fn(**fam_kwargs))
 
         collected_partners = sync_feat_partners(

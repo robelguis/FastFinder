@@ -300,6 +300,8 @@ def resolve_familiar(
         ability_tags = base_innate + [a["name"] for a in chosen_pool_abilities]
         ability_summary = ", ".join(ability_tags)
         if is_undead_mode:
+            if "leshy" in species_label.lower() or "plant" in species_label.lower():
+                species_label = "Undead Familiar"
             primary_text = f"Undead Familiar Ability (1/day): {ability_summary}. {chosen_pool_abilities[0]['name']}: {chosen_pool_abilities[0]['desc']}"
             secondary_text = "Undead trait instead of Animal; immune to bleed, death effects, disease, mental, and poison. Cannot take trait-changing abilities."
             stage_label = "Undead Familiar"
