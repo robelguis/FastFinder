@@ -960,8 +960,17 @@ def resolve_equipment(
         if re.search(r"\b" + tok + r"s?\b", strike_source_text) and tok not in ancestry_search_blob:
             ancestry_search_blob += f" {tok}"
 
+    _owned_feat_names_1 = {
+        str(getattr(f, "name", "") or (f.get("name") if isinstance(f, dict) else "")).strip().lower()
+        for f in (feats or [])
+    }
+    _is_automaton_1 = (ancestry_name or "").strip().lower() == "automaton"
+    _has_auto_arm_1 = "automaton armament" in _owned_feat_names_1 or (
+        _is_automaton_1 and any("armament" in fn for fn in _owned_feat_names_1)
+    )
+
     ancestry_strikes_to_add: List[Strike] = []
-    if re.search(r"\b(?:automaton|armament|pincer|claws?)\b", ancestry_search_blob):
+    if _has_auto_arm_1:
         wants_pincer = bool(re.search(r"\bpincers?\b", ancestry_search_blob))
         wants_claw = bool(re.search(r"\bclaws?\b", ancestry_search_blob))
         if wants_pincer and not wants_claw:
@@ -1296,14 +1305,22 @@ def resolve_equipment(
 
     base_anc_atk = 2 + lvl + max(str_mod, dex_mod)
     ancestry_strikes_to_add = []
-    has_automaton_armament = bool(re.search(r"\bautomaton armament\b", ancestry_search_blob))
+    _owned_feat_names_2 = {
+        str(getattr(f, "name", "") or (f.get("name") if isinstance(f, dict) else "")).strip().lower()
+        for f in (feats or [])
+    }
+    _anc_low_2 = (ancestry_name or "").strip().lower()
+    has_automaton_armament = "automaton armament" in _owned_feat_names_2 or (
+        _anc_low_2 == "automaton" and any("armament" in fn for fn in _owned_feat_names_2)
+    )
+    _is_lizardfolk_2 = _anc_low_2 in ("lizardfolk", "iruxi")
     has_pincer_choice = bool(re.search(r"\bpincers?\b", ancestry_search_blob))
     has_claw_choice = bool(re.search(r"\bclaws?\b", ancestry_search_blob))
     already_has_arm_strike = any(
-        str(getattr(s, "name", "") or "").strip().lower() in ("claw", "pincer")
+        str(getattr(s, "name", "") or "").strip().lower() in ("claw", "pincer", "claw (automaton armament)", "pincer (automaton armament)")
         for s in (strikes or [])
     )
-    if not already_has_arm_strike and (has_automaton_armament or bool(re.search(r"\b(?:pincer|claw|claws|natural attack|lizardfolk|iruxi)\b", ancestry_search_blob))):
+    if not already_has_arm_strike and (has_automaton_armament or _is_lizardfolk_2):
         if has_pincer_choice and not has_claw_choice:
             use_pincer = True
         elif has_claw_choice and not has_pincer_choice:
