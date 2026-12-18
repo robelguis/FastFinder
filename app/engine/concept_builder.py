@@ -377,24 +377,39 @@ USER CONCEPT: "{concept_text}"
         if not spec.archetype and "assassin" in text_lower:
             spec.archetype = "Assassin Dedication"
         m_kv_name = re.search(r"(?im)^\s*name\s*:\s*([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,3})\s*$", text)
-        spec.char_name = (m_kv_name.group(1).strip() if m_kv_name else None) or llm_data.get("char_name") or None
-        if not spec.char_name:
-            m_lead_name = re.match(r"^([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,3})\s*,\s*(?:level|lvl|l)\s*\d{1,2}\b", text)
-            if m_lead_name:
-                spec.char_name = m_lead_name.group(1).strip()
-        if not spec.char_name:
-            m_named = re.search(
-                r"(?<!familiar\s)(?<!companion\s)(?<!pet\s)(?<!eidolon\s)\b(?:named|called)\s+([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,3})",
-                text,
-            )
-            if m_named:
-                spec.char_name = m_named.group(1).strip()
+        m_lead_prose = re.match(r"^([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,3})\s*,\s*(?:a\s+)?(?:level|lvl|l)\s*\d{1,2}\b", text)
+        m_named = re.search(
+            r"(?<!familiar\s)(?<!companion\s)(?<!pet\s)(?<!eidolon\s)\b(?:named|called)\s+([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,3})",
+            text,
+        )
+        locked_name = (
+            (m_kv_name.group(1).strip() if m_kv_name else None)
+            or (m_lead_prose.group(1).strip() if m_lead_prose else None)
+            or (m_named.group(1).strip() if m_named else None)
+        )
+        spec.char_name = locked_name or llm_data.get("char_name") or None
+
         m_kv_deity = re.search(r"(?im)^\s*deity\s*:\s*([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,2})\s*$", text)
-        if m_kv_deity:
-            spec.deity = m_kv_deity.group(1).strip()
+        m_prose_deity = re.search(r"\bdeity\s+([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,2})\b", text)
         m_deity = re.search(r"\b(?:and|with|deity\s*:?)\s+([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,2})\s+deity\b", text)
-        if m_deity and not spec.deity:
-            spec.deity = m_deity.group(1).strip()
+        locked_deity = (
+            (m_kv_deity.group(1).strip() if m_kv_deity else None)
+            or (m_prose_deity.group(1).strip() if m_prose_deity else None)
+            or (m_deity.group(1).strip() if m_deity else None)
+        )
+        spec.deity = locked_deity or llm_data.get("deity") or None
+
+        m_weapons_line = re.search(r"(?im)^\s*weapons?\s*:\s*(.+)$", text)
+        if m_weapons_line:
+            raw_weapons = [w.strip().rstrip(".") for w in m_weapons_line.group(1).split(",") if w.strip()]
+            locked_weapons = []
+            for item in raw_weapons:
+                cleaned = re.sub(r"\s*\([^)]*\)", "", item).strip()
+                cleaned = re.sub(r"^(?:\+\d+\s+|(?:major|greater|striking)\s+)+", "", cleaned, flags=re.I).strip()
+                if cleaned:
+                    locked_weapons.append(cleaned)
+            if locked_weapons:
+                spec.requested_weapons = locked_weapons
 
         # 1. Explicit level extraction ("level 6", "lvl 5", "L4")
         lvl_match = re.search(r"\b(?:level|lvl|l)\s*(\d{1,2})\b", text_lower)
@@ -1256,6 +1271,11 @@ USER CONCEPT: "{concept_text}"
             )
 
         payload = sheet.model_dump()
+        if spec.char_name:
+            payload["name"] = spec.char_name
+            payload["char_name"] = spec.char_name
+        if spec.deity:
+            payload["deity"] = spec.deity
         payload["concept_resolution"] = {
             "concept_text": spec.raw_text,
             "minimum_level": min_level,

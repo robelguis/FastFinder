@@ -790,7 +790,7 @@ def resolve_equipment(
                 continue
             if base_w not in raw_weps:
                 raw_weps.append(base_w)
-        if raw_weps and not strict_only_weapon and len(raw_weps) == 1:
+        if raw_weps and not strict_only_weapon and not requested_weapons and len(raw_weps) == 1:
             p_traits = " ".join(raw_weps[0].get("traits", []))
             if "Range" not in p_traits and "bow" not in raw_weps[0]["name"].lower() and "crossbow" not in raw_weps[0]["name"].lower():
                 backup_name = "Shortbow" if has_martial_prof else "Crossbow"
@@ -815,8 +815,8 @@ def resolve_equipment(
             feats=feats,
         )
 
-    # Ensure a ranged weapon is included unless strict_only_weapon is explicitly requested
-    if raw_weps and not strict_only_weapon:
+    # Ensure a ranged weapon is included unless strict_only_weapon or explicit requested_weapons is set
+    if raw_weps and not strict_only_weapon and not requested_weapons:
         def _is_ranged_wep(w: Dict[str, Any]) -> bool:
             w_nm = str(w.get("name", "")).lower()
             w_tr = " ".join(str(t).lower() for t in (w.get("traits") or []))
