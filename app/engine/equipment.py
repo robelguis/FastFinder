@@ -1340,7 +1340,7 @@ def resolve_equipment(
                 damage_type="Piercing",
                 traits=["brawling", "grapple", "unarmed"]
             ))
-        elif has_automaton_armament or has_claw_choice or "lizardfolk" in ancestry_search_blob or "iruxi" in ancestry_search_blob:
+        elif has_automaton_armament or _is_lizardfolk_2:
             ancestry_strikes_to_add.append(Strike(
                 name="Claw (Automaton Armament)" if has_automaton_armament else "Claw",
                 attack_bonus=base_anc_atk,
@@ -1350,7 +1350,7 @@ def resolve_equipment(
                 damage_type="Slashing",
                 traits=["agile", "finesse", "unarmed", "brawling"]
             ))
-    if "tengu" in ancestry_search_blob:
+    if _anc_low_2 == "tengu":
         ancestry_strikes_to_add.append(Strike(
             name="Beak",
             attack_bonus=base_anc_atk,
