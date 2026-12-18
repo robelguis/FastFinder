@@ -4540,7 +4540,7 @@ class PF2eGenerator:
         def _norm_feat_base(fname: str) -> str:
             return re.sub(r"\s*\([^)]*\)\s*$", "", fname or "").strip().lower()
 
-        def _pop_pinned(category: str, max_lvl: int, *, traits_filter: Optional[str] = None) -> Optional[dict]:
+        def _pop_pinned(category: str, max_lvl: int, *, traits_filter: Optional[str] = None, check_fn=None) -> Optional[dict]:
             owned_bases = {_norm_feat_base(n) for n in added_feat_names}
             for i, pf in enumerate(remaining_pinned):
                 pf_cat = str(pf.get("category") or "").lower()
@@ -4559,6 +4559,8 @@ class PF2eGenerator:
                     continue
                 pf_name = pf.get("name", "")
                 if pf_name.lower() in added_feat_names or _norm_feat_base(pf_name) in owned_bases:
+                    continue
+                if check_fn is not None and not check_fn(pf):
                     continue
                 return remaining_pinned.pop(i)
             return None
@@ -4745,8 +4747,11 @@ class PF2eGenerator:
         # Level 1: Class Feat (ONLY for martial/kineticist classes that grant a 1st-level class feat; Natural Ambition is handled when recorded)
         if cls_name_lower in LVL1_CLASS_FEAT_CLASSES:
             skills_l1 = _skill_ranks_at(1)
-            pinned_cls1 = _pop_pinned("class", 1, traits_filter=cls_name_lower)
-            if pinned_cls1 and check_feat_prerequisites(pinned_cls1, skills_l1, {cf.name for cf in chosen_feats}, mods, 1, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or ""):
+            pinned_cls1 = _pop_pinned(
+                "class", 1, traits_filter=cls_name_lower,
+                check_fn=lambda f: check_feat_prerequisites(f, skills_l1, {cf.name for cf in chosen_feats}, mods, 1, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or ""),
+            )
+            if pinned_cls1:
                 _record_feat(pinned_cls1, "Class (Level 1)")
             else:
                 _eq_local = locals().get("equipment_loadout")
@@ -5059,8 +5064,11 @@ class PF2eGenerator:
                         took_arch_feat = True
 
                 if not took_arch_feat:
-                    pinned_cls = _pop_pinned("class", cur_lvl, traits_filter=cls_name_lower)
-                    if pinned_cls and _is_valid_class_feat(pinned_cls) and check_feat_prerequisites(pinned_cls, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or ""):
+                    pinned_cls = _pop_pinned(
+                        "class", cur_lvl, traits_filter=cls_name_lower,
+                        check_fn=lambda f: _is_valid_class_feat(f) and check_feat_prerequisites(f, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or ""),
+                    )
+                    if pinned_cls:
                         _record_feat(pinned_cls, f"Class (Level {cur_lvl})")
                     else:
                         owned_cls_bases = {_norm_feat_base(n) for n in added_feat_names}
@@ -5080,8 +5088,11 @@ class PF2eGenerator:
             # General feats at Levels 3 and 7
             if cur_lvl in (3, 7):
                 owned_now = {f.name for f in chosen_feats}
-                pinned_gen = _pop_pinned("general", cur_lvl)
-                if pinned_gen and check_feat_prerequisites(pinned_gen, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or ""):
+                pinned_gen = _pop_pinned(
+                    "general", cur_lvl,
+                    check_fn=lambda f: check_feat_prerequisites(f, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or ""),
+                )
+                if pinned_gen:
                     _record_feat(pinned_gen, f"General (Level {cur_lvl})", enrich=True)
                 else:
                     gf_pool = [
@@ -5111,8 +5122,9 @@ class PF2eGenerator:
             # Ancestry feats at Levels 5 and 9
             if cur_lvl in (5, 9):
                 owned_now = {f.name for f in chosen_feats}
-                pinned_anc = _pop_pinned("ancestry", cur_lvl, traits_filter=anc_l1) or _pop_pinned("ancestry", cur_lvl)
-                if pinned_anc and check_feat_prerequisites(pinned_anc, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or ""):
+                _anc_chk = lambda f: check_feat_prerequisites(f, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or "")
+                pinned_anc = _pop_pinned("ancestry", cur_lvl, traits_filter=anc_l1, check_fn=_anc_chk) or _pop_pinned("ancestry", cur_lvl, check_fn=_anc_chk)
+                if pinned_anc:
                     _record_feat(pinned_anc, f"Ancestry (Level {cur_lvl})", at_lvl=cur_lvl)
                 else:
                     anc_pool = [
@@ -5131,8 +5143,11 @@ class PF2eGenerator:
             if cur_lvl % 2 == 0 or cls_name_lower in ("rogue", "investigator"):
                 cur_skills = _skill_ranks_at(cur_lvl)
                 owned_now = {f.name for f in chosen_feats}
-                pinned_sk = _pop_pinned("skill", cur_lvl)
-                if pinned_sk and check_feat_prerequisites(pinned_sk, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or ""):
+                pinned_sk = _pop_pinned(
+                    "skill", cur_lvl,
+                    check_fn=lambda f: check_feat_prerequisites(f, cur_skills, owned_now, mods, cur_lvl, subclass_name=sub_n_val, archetype_name=arch_n_val, languages=assigned_langs_set, origin=char_origin or ""),
+                )
+                if pinned_sk:
                     _record_feat(pinned_sk, f"Skill (Level {cur_lvl})", enrich=True)
                 else:
                     owned_base_low = {n.split("(", 1)[0].strip().lower() for n in owned_now}
