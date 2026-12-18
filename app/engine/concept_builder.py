@@ -376,7 +376,8 @@ USER CONCEPT: "{concept_text}"
         spec = ConceptSpec(raw_text=text)
         if not spec.archetype and "assassin" in text_lower:
             spec.archetype = "Assassin Dedication"
-        spec.char_name = llm_data.get("char_name") or None
+        m_kv_name = re.search(r"(?im)^\s*name\s*:\s*([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,3})\s*$", text)
+        spec.char_name = (m_kv_name.group(1).strip() if m_kv_name else None) or llm_data.get("char_name") or None
         if not spec.char_name:
             m_lead_name = re.match(r"^([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,3})\s*,\s*(?:level|lvl|l)\s*\d{1,2}\b", text)
             if m_lead_name:
@@ -388,6 +389,9 @@ USER CONCEPT: "{concept_text}"
             )
             if m_named:
                 spec.char_name = m_named.group(1).strip()
+        m_kv_deity = re.search(r"(?im)^\s*deity\s*:\s*([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,2})\s*$", text)
+        if m_kv_deity:
+            spec.deity = m_kv_deity.group(1).strip()
         m_deity = re.search(r"\b(?:and|with|deity\s*:?)\s+([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,2})\s+deity\b", text)
         if m_deity and not spec.deity:
             spec.deity = m_deity.group(1).strip()
