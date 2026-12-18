@@ -6600,7 +6600,7 @@ class PF2eGenerator:
         return _res_sheet
 
 
-_GRANTED_ABILITY_RE = re.compile(
+_GRANTED_ABILITY_NAME_RE = re.compile(
     r"you\s+gain\s+(?:the\s+)?([A-Z][A-Za-z0-9'’\-\s]{1,50}?)\s+ability\b",
     re.IGNORECASE,
 )
@@ -6633,7 +6633,7 @@ def extract_feat_grants(chosen_feats: list, all_feats_catalog: list, level: int)
         desc = str(_feat_field(f, "description", "") or "")
         if not desc:
             continue
-        for m in _GRANTED_ABILITY_RE.finditer(desc):
+        for m in _GRANTED_ABILITY_NAME_RE.finditer(desc):
             aname = _clean_grant_name(m.group(1))
             if aname and aname.lower() not in existing_low and aname not in abilities:
                 abilities.append(aname)
