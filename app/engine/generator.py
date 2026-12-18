@@ -6598,3 +6598,50 @@ class PF2eGenerator:
         if target_level < old_level:
             _res_sheet.feats = _prune_feats_for_level(list(_res_sheet.feats or []), target_level)
         return _res_sheet
+
+
+_GRANTED_ABILITY_RE = re.compile(
+    r"you\s+gain\s+(?:the\s+)?([A-Z][A-Za-z0-9'’\-\s]{1,50}?)\s+ability\b",
+    re.IGNORECASE,
+)
+_GRANTED_TRAINED_SKILL_RE = re.compile(
+    r"you\s+(?:are|become)\s+trained\s+in\s+(?:the\s+)?([A-Z][A-Za-z\s]{2,30}?)(?:\s+skill)?(?:\.|,|\b)",
+    re.IGNORECASE,
+)
+
+def _clean_grant_name(raw: str) -> str:
+    cleaned = re.sub(r"\s+", " ", str(raw or "")).strip(" .,:;\"\'—–-")
+    cleaned = re.sub(r"\s+(?:skill\s+feat|feat|ability)$", "", cleaned, flags=re.IGNORECASE).strip()
+    return cleaned
+
+def _feat_field(obj, attr: str, default=None):
+    if isinstance(obj, dict):
+        return obj.get(attr, default)
+    return getattr(obj, attr, default)
+
+def extract_feat_grants(chosen_feats: list, all_feats_catalog: list, level: int) -> dict:
+    if "_append_feat_granted_skill_feats" in globals():
+        _append_feat_granted_skill_feats(chosen_feats, all_feats_catalog, level)
+    existing_low = {
+        _clean_grant_name(_feat_field(f, "name", "")).lower()
+        for f in (chosen_feats or [])
+        if _clean_grant_name(_feat_field(f, "name", ""))
+    }
+    abilities = []
+    trained_skills = []
+    for f in (chosen_feats or []):
+        desc = str(_feat_field(f, "description", "") or "")
+        if not desc:
+            continue
+        for m in _GRANTED_ABILITY_RE.finditer(desc):
+            aname = _clean_grant_name(m.group(1))
+            if aname and aname.lower() not in existing_low and aname not in abilities:
+                abilities.append(aname)
+        for m in _GRANTED_TRAINED_SKILL_RE.finditer(desc):
+            sname = _clean_grant_name(m.group(1)).title()
+            if sname and sname not in trained_skills:
+                trained_skills.append(sname)
+    return {
+        "abilities": abilities,
+        "trained_skills": trained_skills,
+    }

@@ -49,6 +49,7 @@ from app.engine.progression import (
     get_weapon_spec_bonus,
 )
 from app.engine.skills import resolve_character_skills
+from app.engine.generator import extract_feat_grants
 from app.engine.spells import resolve_spellcasting
 from app.engine.subclasses import BARBARIAN_ANIMAL_CHOICES, resolve_subclass
 from app.engine.validator import sanitize_and_validate_sheet
@@ -1781,6 +1782,55 @@ class PF2eGenerator:
                 seen_feats.add(fn)
                 deduped_feats.append(f)
         chosen_feats = deduped_feats
+
+        # Dynamically apply "you gain X" feat grants (skill feats, abilities, trained skills)
+        try:
+            _feat_grants = extract_feat_grants(chosen_feats, [], level)
+            _existing_grant_names = {
+                (getattr(f, "name", "") or "").strip().lower()
+                for f in chosen_feats
+            }
+            for _ab_name in (_feat_grants.get("abilities") or []):
+                if _ab_name and _ab_name.lower() not in _existing_grant_names:
+                    chosen_feats.append(FeatSummary(
+                        id=f"feat-granted-ability-{_ab_name.lower().replace(' ', '-')}",
+                        name=_ab_name,
+                        category="Granted Ability",
+                        action_cost=None,
+                        traits=["granted"],
+                        description=f"Granted ability: {_ab_name}.",
+                    ))
+                    _existing_grant_names.add(_ab_name.lower())
+            _granted_trained_low = {
+                s.strip().lower()
+                for s in (_feat_grants.get("trained_skills") or [])
+                if s and s.strip()
+            }
+            if _granted_trained_low and isinstance(all_skills, list):
+                for sk in all_skills:
+                    sk_name = (
+                        (getattr(sk, "name", None) if not isinstance(sk, dict) else sk.get("name", "")) or ""
+                    ).strip().lower()
+                    if sk_name in _granted_trained_low:
+                        cur_rank = (
+                            (getattr(sk, "rank_letter", None) if not isinstance(sk, dict) else sk.get("rank_letter", "U")) or "U"
+                        )
+                        if cur_rank.upper() == "U":
+                            sk_attr = str(
+                                (getattr(sk, "attribute", None) if not isinstance(sk, dict) else sk.get("attribute", "int")) or "int"
+                            ).lower()[:3]
+                            trained_mod = level + 2 + int(mods.get(sk_attr, 0))
+                            if isinstance(sk, dict):
+                                sk["rank_letter"] = "T"
+                                sk["rank"] = 2
+                                sk["modifier"] = max(int(sk.get("modifier", 0)), trained_mod)
+                            else:
+                                sk.rank_letter = "T"
+                                if hasattr(sk, "rank"):
+                                    sk.rank = 2
+                                sk.modifier = max(int(getattr(sk, "modifier", 0)), trained_mod)
+        except Exception as _fg_exc:
+            print(f"extract_feat_grants warning: {_fg_exc}")
 
         # Ensure Hobnobber grants at least Trained Diplomacy
         if any("hobnobber" in (getattr(f, "name", "") or str(f)).lower() for f in chosen_feats):

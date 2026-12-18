@@ -157,8 +157,10 @@ def sanitize_and_validate_sheet(sheet: Dict[str, Any]) -> Dict[str, Any]:
     # 2. Recompute Skills from Base Formula (CharacterSheet uses 'all_skills')
     feats = sheet.get("feats") or []
     has_untrained_improv = any(
-        "untrained improvisation" in str(f.get("name", "")).lower()
-        for f in feats if isinstance(f, dict)
+        "untrained improvisation" in str(
+            (f.get("name", "") if isinstance(f, dict) else getattr(f, "name", ""))
+        ).lower()
+        for f in feats
     )
     for skill in sheet.get("all_skills") or []:
         if not isinstance(skill, dict):
@@ -169,7 +171,8 @@ def sanitize_and_validate_sheet(sheet: Dict[str, Any]) -> Dict[str, Any]:
         item_bonus = int(skill.get("item_bonus", 0) or 0)
         expected = recompute_proficiency_bonus(level, rank, attr_mod, item_bonus, has_untrained_improv)
         if skill.get("modifier") != expected:
-            warnings.append(f"Adjusted {skill.get('name')} from {skill.get('modifier')} to {expected} ({rank}).")
+            if not (rank == "U" and has_untrained_improv and skill.get("modifier") == expected):
+                warnings.append(f"Adjusted {skill.get('name')} from {skill.get('modifier')} to {expected} ({rank}).")
             skill["modifier"] = expected
 
     # 2b. Normalize chained flat modifiers on character strikes (e.g. '4d4+0+4' -> '4d4+4')
