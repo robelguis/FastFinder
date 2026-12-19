@@ -1314,8 +1314,10 @@ USER CONCEPT: "{concept_text}"
         if spec.char_name:
             payload["name"] = spec.char_name
             payload["char_name"] = spec.char_name
-        if spec.deity:
-            payload["deity"] = spec.deity
+        if spec.deity and not (isinstance(payload.get("deity"), dict) and payload["deity"].get("name")):
+            from app.engine.deities import get_deity
+            _d = get_deity(spec.deity)
+            payload["deity"] = _d if isinstance(_d, dict) and _d.get("name") else {"name": spec.deity}
         payload["concept_resolution"] = {
             "concept_text": spec.raw_text,
             "minimum_level": min_level,
