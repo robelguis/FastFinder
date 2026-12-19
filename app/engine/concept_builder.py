@@ -91,6 +91,7 @@ class BuildSpec:
     wants_secondary_pet: bool = False
     preferred_attribute: Optional[str] = None
     requested_weapons: List[str] = field(default_factory=list)
+    requested_weapon_runes: Dict[str, List[str]] = field(default_factory=dict)
     strict_only_weapon: bool = False
     wants_shield: Optional[bool] = None
     shield_kind: Optional[str] = None
@@ -408,8 +409,19 @@ USER CONCEPT: "{concept_text}"
                 cleaned = re.sub(r"^(?:\+\d+\s+|(?:major|greater|striking)\s+)+", "", cleaned, flags=re.I).strip()
                 if cleaned:
                     locked_weapons.append(cleaned)
+            locked_runes = {}
+            for item in raw_weapons:
+                m_parens = re.search(r"\(([^)]*)\)", item)
+                cleaned = re.sub(r"\s*\([^)]*\)", "", item).strip()
+                cleaned = re.sub(r"^(?:\+\d+\s+|(?:major|greater|striking)\s+)+", "", cleaned, flags=re.I).strip()
+                if cleaned and m_parens:
+                    r_list = [r.strip().title() for r in m_parens.group(1).split(",") if r.strip()]
+                    if r_list:
+                        locked_runes[cleaned.lower()] = r_list
             if locked_weapons:
                 spec.requested_weapons = locked_weapons
+            if locked_runes:
+                spec.requested_weapon_runes = locked_runes
 
         # 1. Explicit level extraction ("level 6", "lvl 5", "L4")
         lvl_match = re.search(r"\b(?:level|lvl|l)\s*(\d{1,2})\b", text_lower)
@@ -965,6 +977,33 @@ USER CONCEPT: "{concept_text}"
                 if re.search(spat, text_lower):
                     spec.companion_species = sp_label
                     break
+
+        # Final deterministic lock: prose Name/Weapons/runes win over mid-method LLM merges
+        _m_name = (
+            re.search(r"(?im)^\s*name\s*:\s*([^\r\n]+?)\s*$", text)
+            or re.match(r"(?i)^([^,\r\n]+?)\s*,\s*(?:a\s+)?(?:level|lvl|l)\s*\d{1,2}\b", text)
+            or re.search(r"(?<!familiar\s)(?<!companion\s)(?<!pet\s)(?<!eidolon\s)\b(?:named|called)\s+([^,\r\n]+?)(?:,|\s+a\s+level\b)", text)
+        )
+        if _m_name:
+            spec.char_name = _m_name.group(1).strip()
+
+        _m_wep = re.search(r"(?im)^\s*weapons?\s*:\s*(.+)$", text)
+        if _m_wep:
+            _items = [w.strip().rstrip(".") for w in re.split(r",\s*(?![^()]*\))", _m_wep.group(1)) if w.strip()]
+            _names, _runes = [], {}
+            for _it in _items:
+                _mp = re.search(r"\(([^)]*)\)", _it)
+                _cl = re.sub(r"\s*\([^)]*\)", "", _it).strip()
+                _cl = re.sub(r"^(?:\+\d+\s+|(?:major|greater|striking)\s+)+", "", _cl, flags=re.I).strip()
+                if _cl:
+                    _names.append(_cl)
+                    if _mp:
+                        _rl = [r.strip().title() for r in _mp.group(1).split(",") if r.strip()]
+                        if _rl:
+                            _runes[_cl.lower()] = _rl
+            if _names:
+                spec.requested_weapons = _names
+                spec.requested_weapon_runes = _runes
 
         return spec
 

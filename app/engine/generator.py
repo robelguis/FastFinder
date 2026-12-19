@@ -5279,6 +5279,7 @@ class PF2eGenerator:
             wants_shield=wants_shield,
             shield_kind=shield_kind,
             requested_armor=requested_armor,
+            requested_weapon_runes=(getattr(build_spec, 'requested_weapon_runes', None) or None) if build_spec else None,
         )
 
         if "winged warrior" in arch_n.lower() and any("winged warrior" in f.name.lower() for f in chosen_feats):

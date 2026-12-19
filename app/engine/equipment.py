@@ -748,6 +748,7 @@ def resolve_equipment(
     wants_shield: Optional[bool] = None,
     shield_kind: Optional[str] = None,
     requested_armor: Optional[str] = None,
+    requested_weapon_runes: Optional[Dict[str, List[str]]] = None,
 ) -> Tuple[EquipmentLoadout, int, int]:
     cls_key = class_name.lower()
     lvl = max(1, min(20, int(level)))
@@ -914,6 +915,10 @@ def resolve_equipment(
         w_name = format_runed_weapon_name(w["name"], lvl)
         weapons.append(Item(name=w_name, bulk="1", cost_sp=10))
         prop_runes, crit_note = _get_property_runes_and_crit_spec(w["name"], w.get("traits", []), lvl, cls_key)
+        if requested_weapon_runes:
+            _req_r = requested_weapon_runes.get(w["name"].strip().lower())
+            if _req_r:
+                prop_runes = list(_req_r)
         enriched_traits = list(w.get("traits", []))
         if prop_runes:
             enriched_traits.append("Runes: " + ", ".join(prop_runes))
