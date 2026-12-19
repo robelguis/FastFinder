@@ -1007,6 +1007,21 @@ def resolve_equipment(
                 is_unarmed=True,
             ))
 
+    _has_explicit_weapons = bool(requested_weapons)
+    _has_explicit_unarmed_req = bool(
+        requested_weapons
+        and any(
+            any(k in str(w).lower() for k in ("claw", "fist", "talon", "fang", "jaw", "horn", "gore", "unarmed", "natural"))
+            for w in requested_weapons
+        )
+    )
+    _has_explicit_strike_grant = bool(attack_grant_snippets)
+
+    # Suppress speculative ancestry natural/unarmed strikes when weapons are explicitly requested
+    # unless the user explicitly asked for an unarmed/natural strike or a feat/stance grants one.
+    if _has_explicit_weapons and not _has_explicit_unarmed_req and not _has_explicit_strike_grant:
+        ancestry_strikes_to_add = []
+
     stance_attack_specs = [
         (("gorilla stance", "gorilla slam"), "Gorilla Slam", "1d8", "Bludgeoning", ["backswing", "grappling", "nonlethal", "unarmed"]),
         (("dragon stance", "dragon tail"), "Dragon Tail", "1d10", "Bludgeoning", ["backswing", "nonlethal", "unarmed"]),
