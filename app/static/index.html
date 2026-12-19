@@ -4498,11 +4498,11 @@ function formatFoundryRulesText(raw) {
         const reactionsPrintHtml = reactionItems.length
           ? reactionItems.map(item => `<div class="pp-glossary-entry" style="margin-bottom:4px; break-inside:avoid;">${escapeHtml(item)}</div>`).join('')
           : (reactionsText ? `<div class="pp-glossary-entry"><strong>Reactions &amp; Free Actions:</strong> ${escapeHtml(cleanRulesText(reactionsText))}</div>` : '');
-        const deityPrintHtml = (data.deity && data.deity.name)
+        const deityExtraPrintHtml = (data.deity && data.deity.name)
           ? `<div class="pp-glossary-entry" style="margin-bottom:4px;"><strong>Deity:</strong> ${escapeHtml(data.deity.name)}${data.deity.favored_weapon ? ` (Favored Weapon: ${escapeHtml(data.deity.favored_weapon)})` : ''}</div>`
           : '';
-      const extraActionsHtml = (deityPrintHtml || actionsPrintHtml || reactionsPrintHtml)
-        ? `${deityPrintHtml}${(actionsPrintHtml || reactionsPrintHtml) ? `<div class="pp-sec-hdr">Actions &amp; Reactions</div>${actionsPrintHtml}${reactionsPrintHtml}` : ''}`
+      const extraActionsHtml = (deityExtraPrintHtml || actionsPrintHtml || reactionsPrintHtml)
+        ? `${deityExtraPrintHtml}${(actionsPrintHtml || reactionsPrintHtml) ? `<div class="pp-sec-hdr">Actions &amp; Reactions</div>${actionsPrintHtml}${reactionsPrintHtml}` : ''}`
         : '';
 
       const portraitImg = document.getElementById('characterPortraitImg');
