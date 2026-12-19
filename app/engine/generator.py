@@ -4173,6 +4173,7 @@ class PF2eGenerator:
                     description=(f.description or "").rstrip() + " " + format_ritualist_selection(level),
                 )
         _fin_sk_map = {sk.name: int(sk.rank or 0) for sk in (raw_sheet.all_skills or [])}
+        _annotate_cognitive_crossover_feats(raw_sheet.feats, raw_sheet.all_skills)
         _fin_attr_mods = {
             k: int(getattr(v, "modifier", v) if not isinstance(v, dict) else v.get("modifier", 0))
             for k, v in (mods.items() if isinstance(mods, dict) else {})

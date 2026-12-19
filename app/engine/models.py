@@ -197,6 +197,7 @@ class FeatSummary(BaseModel):
     languages: List[str] = ["Common"]
     traits: List[str] = []
     description: str
+    chosen_skills: Optional[List[str]] = None
 
 class CharacterSheet(BaseModel):
     name: str
