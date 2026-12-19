@@ -758,7 +758,7 @@ def resolve_equipment(
 
     martial_capable = {
         "alchemist", "animist", "barbarian", "bard", "champion", "commander",
-        "exemplar", "fighter", "gunslinger", "inventor", "investigator",
+        "exemplar", "fighter", "guardian", "gunslinger", "inventor", "investigator",
         "kineticist", "magus", "monk", "ranger", "rogue", "runesmith",
         "summoner", "swashbuckler", "thaumaturge", "vindicator",
     }

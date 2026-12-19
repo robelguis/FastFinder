@@ -400,9 +400,9 @@ USER CONCEPT: "{concept_text}"
         )
         spec.deity = locked_deity or llm_data.get("deity") or None
 
-        m_weapons_line = re.search(r"(?im)^\s*weapons?\s*:\s*(.+)$", text)
+        m_weapons_line = re.search(r"(?im)\bweapons?\s*:\s*(.+?)(?=\s*(?:feats?|spells?|skills?|armor|arm\s+shield|shield|deity|domain|background|abilities?|ancestry|class|level)\s*:|$)", text)
         if m_weapons_line:
-            raw_weapons = [w.strip().rstrip(".") for w in m_weapons_line.group(1).split(",") if w.strip()]
+            raw_weapons = [w.strip().rstrip(".") for w in re.split(r",\s*(?![^()]*\))", m_weapons_line.group(1)) if w.strip()]
             locked_weapons = []
             for item in raw_weapons:
                 cleaned = re.sub(r"\s*\([^)]*\)", "", item).strip()
@@ -814,7 +814,8 @@ USER CONCEPT: "{concept_text}"
                     continue
                 if re.search(r"\b" + re.escape(kw) + r"\b", text_lower):
                     req_weapons.append(wname)
-        spec.requested_weapons = req_weapons
+        if req_weapons and not spec.requested_weapons:
+            spec.requested_weapons = req_weapons
 
         spec.strict_only_weapon = bool(re.search(
             r"\b(?:only|just|solely|exclusively)\s+(?:a|an|one|the|this)?\s*(?:[a-z]+\s+){0,2}(?:weapon|glaive|greatsword|bastard sword|shortsword|longsword|sword|rapier|greataxe|battleaxe|axe|maul|warhammer|longbow|shortbow|bow|dagger|spear|staff|club|crossbow)\b|\bsingle\s+weapon\b|\bno\s+(?:other|extra|secondary|backup)\s+weapons?\b",
@@ -987,7 +988,7 @@ USER CONCEPT: "{concept_text}"
         if _m_name:
             spec.char_name = _m_name.group(1).strip()
 
-        _m_wep = re.search(r"(?im)^\s*weapons?\s*:\s*(.+)$", text)
+        _m_wep = re.search(r"(?im)\bweapons?\s*:\s*(.+?)(?=\s*(?:feats?|spells?|skills?|armor|arm\s+shield|shield|deity|domain|background|abilities?|ancestry|class|level)\s*:|$)", text)
         if _m_wep:
             _items = [w.strip().rstrip(".") for w in re.split(r",\s*(?![^()]*\))", _m_wep.group(1)) if w.strip()]
             _names, _runes = [], {}
