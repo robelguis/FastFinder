@@ -4473,20 +4473,36 @@ function formatFoundryRulesText(raw) {
 
       const hasLivingVessel = /living vessel/i.test(archVal) || feats.some(f => /living vessel/i.test(typeof f === 'string' ? f : (f.name || '')));
         const hasSnareCrafting = feats.some(f => /snare crafting/i.test(typeof f === 'string' ? f : (f.name || '')));
+        const actionsEl = document.getElementById('actionsContainer');
+        const reactionsEl = document.getElementById('reactionsContainer');
         const actionsText = txt('actionsContainer', '');
         let reactionsText = txt('reactionsContainer', '');
+        const actionItems = actionsEl
+          ? Array.from(actionsEl.children).map(el => cleanRulesText(el.innerText || el.textContent || '')).filter(Boolean)
+          : [];
+        const reactionItems = reactionsEl
+          ? Array.from(reactionsEl.children).map(el => cleanRulesText(el.innerText || el.textContent || '')).filter(Boolean)
+          : [];
         if (hasLivingVessel && !/entity.?s resurgence/i.test(reactionsText)) {
           const resurgenceNote = "Entity's Resurgence (Reaction): Trigger You would be reduced to 0 Hit Points but not immediately killed. Unleash your entity in lieu of falling Unconscious, risking letting it enact its will.";
           reactionsText = reactionsText ? `${reactionsText} | ${resurgenceNote}` : resurgenceNote;
+          reactionItems.push(resurgenceNote);
         }
         if (hasSnareCrafting && !/alarm snare|caltrop snare|hampering snare|spike snare/i.test(stowedEntries.join(' '))) {
           stowedEntries.push('Snare Formula Book (4 Common 1st-Level Snares: Alarm Snare, Caltrop Snare, Hampering Snare, Spike Snare)');
           stowedPrintHtml = stowedEntries.map(item => `<div style="margin-bottom:2px;">&bull; ${escapeHtml(item)}</div>`).join('');
         }
-      const extraActionsHtml = (actionsText || reactionsText)
-        ? `<div class="pp-sec-hdr">Actions &amp; Reactions</div>
-           ${actionsText ? `<div class="pp-glossary-entry"><strong>Actions:</strong> ${escapeHtml(cleanRulesText(actionsText))}</div>` : ''}
-           ${reactionsText ? `<div class="pp-glossary-entry"><strong>Reactions &amp; Free Actions:</strong> ${escapeHtml(cleanRulesText(reactionsText))}</div>` : ''}`
+        const actionsPrintHtml = actionItems.length
+          ? actionItems.map(item => `<div class="pp-glossary-entry" style="margin-bottom:4px; break-inside:avoid;">${escapeHtml(item)}</div>`).join('')
+          : (actionsText ? `<div class="pp-glossary-entry"><strong>Actions:</strong> ${escapeHtml(cleanRulesText(actionsText))}</div>` : '');
+        const reactionsPrintHtml = reactionItems.length
+          ? reactionItems.map(item => `<div class="pp-glossary-entry" style="margin-bottom:4px; break-inside:avoid;">${escapeHtml(item)}</div>`).join('')
+          : (reactionsText ? `<div class="pp-glossary-entry"><strong>Reactions &amp; Free Actions:</strong> ${escapeHtml(cleanRulesText(reactionsText))}</div>` : '');
+        const deityPrintHtml = (data.deity && data.deity.name)
+          ? `<div class="pp-glossary-entry" style="margin-bottom:4px;"><strong>Deity:</strong> ${escapeHtml(data.deity.name)}${data.deity.favored_weapon ? ` (Favored Weapon: ${escapeHtml(data.deity.favored_weapon)})` : ''}</div>`
+          : '';
+      const extraActionsHtml = (deityPrintHtml || actionsPrintHtml || reactionsPrintHtml)
+        ? `${deityPrintHtml}${(actionsPrintHtml || reactionsPrintHtml) ? `<div class="pp-sec-hdr">Actions &amp; Reactions</div>${actionsPrintHtml}${reactionsPrintHtml}` : ''}`
         : '';
 
       const portraitImg = document.getElementById('characterPortraitImg');
